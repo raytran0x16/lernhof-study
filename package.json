@@ -9,7 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "apk": "./build-apk.sh",
-    "build:vercel": "pnpm typecheck && node scripts/vercel-build.mjs"
+    "build:vercel": "pnpm typecheck && vitest run && node scripts/vercel-build.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.5.2",

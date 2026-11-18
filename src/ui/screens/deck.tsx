@@ -57,7 +57,8 @@ export function DeckHome({ deck }: { deck: Deck }) {
             className="icon-btn"
             aria-label="Xóa bộ đề"
             onClick={async () => {
-              if (confirm(`Xóa "${deck.deck.title}" và toàn bộ tiến độ của nó?`)) {
+              const where = data.link === 'linked' ? ' trên mọi máy đã đồng bộ' : '';
+              if (confirm(`Xóa "${deck.deck.title}" và toàn bộ tiến độ của nó${where}?`)) {
                 await data.removeDeck(id);
                 go('/', { replace: true });
               }

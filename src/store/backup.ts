@@ -12,6 +12,7 @@ const QState = z.strictObject({
   streak: z.int().min(0),
   at: z.number().min(0),
   mark: z.literal(true).optional(),
+  mt: z.number().min(0).optional(),
 });
 const AnswerValue = z.union([z.int().min(0), z.array(z.int().min(0)).max(8), z.string().max(1000)]);
 const Attempt = z.strictObject({

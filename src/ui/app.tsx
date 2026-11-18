@@ -1,17 +1,21 @@
 import type { Filter } from '../engine/progress';
 import { useData } from '../store/app-data';
+import { native } from '../sync/api';
 import { match, usePath } from './router';
 import { DeckHome, NoDeck, TopicDetail, Topics } from './screens/deck';
 import { ExamIntro, ExamList, ExamResult, ExamReview, ExamRun } from './screens/exam';
 import { ImportScreen, Library, SettingsScreen } from './screens/library';
 import { Stats } from './screens/stats';
+import { SignInScreen } from './screens/sync';
 import { Study } from './screens/study';
 
 // Every screen and its address. Deck screens get their deck, or "not found" when it is gone.
 export function App() {
   const data = useData();
   const path = usePath();
-  if (!data.ready) return <div className="splash">Lernhof</div>;
+  if (!data.ready || (!native && data.link === 'checking')) return <div className="splash">Lernhof</div>;
+  // The web app is the owner's library on the server: nothing without signing in.
+  if (!native && data.link === 'unlinked') return <SignInScreen />;
 
   if (path === '/import') return <ImportScreen />;
   if (path === '/settings') return <SettingsScreen />;

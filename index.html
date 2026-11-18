@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!--
       Content Security Policy: only the app's own bundled script and styles run; pictures only from
-      the bundle or a deck's data: URL; no request can leave the phone (connect-src 'self' is the
-      app's own files), no frames, no forms sent anywhere. A deck's text is never read as HTML.
+      the bundle or a deck's data: URL; requests only to the app itself and its sync server
+      (lernhof-study.vercel.app); no frames, no forms sent anywhere. A deck's text is never HTML.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' capacitor://localhost https://localhost; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://lernhof-study.vercel.app; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
     />
     <meta name="theme-color" content="#0b4f6c" />
     <title>Lernhof</title>

@@ -10,6 +10,7 @@ export type QState = {
   streak: number; // right in a row, ending with the last answer
   at: number; // when last answered (ms)
   mark?: true; // bookmarked
+  mt?: number; // when the bookmark last changed (ms), so two devices' marks merge by time
 };
 
 export type Attempt = {
@@ -52,10 +53,10 @@ export function record(p: Progress, qid: string, right: boolean, now = Date.now(
   return { ...p, q: { ...p.q, [qid]: next } };
 }
 
-export function toggleMark(p: Progress, qid: string): Progress {
+export function toggleMark(p: Progress, qid: string, now = Date.now()): Progress {
   const s = p.q[qid] ?? { n: 0, ok: 0, last: 0, streak: 0, at: 0 };
   const { mark, ...rest } = s;
-  return { ...p, q: { ...p.q, [qid]: mark ? rest : { ...rest, mark: true } } };
+  return { ...p, q: { ...p.q, [qid]: mark ? { ...rest, mt: now } : { ...rest, mark: true, mt: now } } };
 }
 
 // The places a study round can start from (deck home tiles and topic pages).

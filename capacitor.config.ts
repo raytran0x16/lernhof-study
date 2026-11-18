@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 // The phone app: the built bundle (dist/) inside the APK, opened from the phone's own storage.
-// No server URL, so nothing is loaded from the network; the manifest asks for no INTERNET at all.
+// No server URL: the app itself never comes from the network; only its sync calls go out.
 const config: CapacitorConfig = {
   appId: 'com.lernhof.study',
   appName: 'Lernhof',

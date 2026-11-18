@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"], "resolveJsonModule": true, "jsx": "react-jsx" },
+  "include": ["server", "src/deck", "src/engine", "src/store/backup.ts"]
+}

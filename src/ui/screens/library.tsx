@@ -8,8 +8,10 @@ import type { MergeSummary } from '../../engine/merge';
 import { countsOf } from '../../engine/progress';
 import { makeBackup, readBackup } from '../../store/backup';
 import { useData } from '../../store/app-data';
+import { native } from '../../sync/api';
 import { Bar, Empty, Icon, TopBar } from '../parts';
 import { go } from '../router';
+import { SyncCard, SyncLine } from './sync';
 
 // Thư viện: every deck imported, the exam left half-way, and the way to add a deck.
 export function Library() {
@@ -28,6 +30,17 @@ export function Library() {
         }
       />
       <main className="content">
+        <SyncLine />
+        {native && data.link === 'unlinked' && (
+          <button type="button" className="banner info" onClick={() => go('/settings')}>
+            <Icon name="cloud" />
+            <span>
+              <strong>Đồng bộ với web</strong>
+              <small>Ghép nối một lần để bộ đề nhập trên web tự về máy này.</small>
+            </span>
+            <span className="banner-go">Ghép nối</span>
+          </button>
+        )}
         {examDeck && (
           <button type="button" className="banner" onClick={() => go('/exam')}>
             <Icon name="timer" />
@@ -40,8 +53,8 @@ export function Library() {
         )}
         {data.decks.length === 0 ? (
           <Empty>
-            Chưa có bộ đề nào. Trong Claude project, gõ <b>@GenDeck</b>, tải file <code>.json</code> về máy, rồi bấm
-            <b> Thêm bộ đề</b>. App cũng nhận course pack của Lernhof.
+            Chưa có bộ đề nào. Trong Claude project, gõ <b>@GenDeck</b>, tải file <code>.json</code> về, rồi bấm
+            <b> Thêm bộ đề</b>{native ? ' (hoặc nhập trên web, rồi đồng bộ)' : ''}. App cũng nhận course pack của Lernhof.
           </Empty>
         ) : (
           <ul className="deck-list">
@@ -205,6 +218,7 @@ export function SettingsScreen() {
     <div className="screen">
       <TopBar title="Cài đặt" backTo="/" />
       <main className="content">
+        <SyncCard />
         <section className="card">
           <h2>Sao lưu</h2>
           <p className="muted">Một file chứa mọi bộ đề và tiến độ. Lưu nó vào Drive hoặc gửi cho chính mình, để chuyển sang máy khác hoặc cài lại app.</p>
@@ -244,8 +258,8 @@ export function SettingsScreen() {
         <section className="card">
           <h2>Quyền riêng tư</h2>
           <p className="muted">
-            App không có quyền truy cập Internet. Bộ đề và tiến độ chỉ nằm trong bộ nhớ riêng của app trên máy này; không có tài
-            khoản, không có quảng cáo, không gửi dữ liệu đi đâu.
+            Bộ đề và tiến độ nằm trong bộ nhớ riêng của app và học được khi không có mạng. Khi đã ghép nối, app chỉ nói chuyện với
+            máy chủ của bạn ({'lernhof-study.vercel.app'}) qua HTTPS: không quảng cáo, không bên thứ ba, không sao lưu lên Google.
           </p>
         </section>
         <section className="card">
@@ -255,7 +269,14 @@ export function SettingsScreen() {
             className="btn danger block"
             disabled={!data.decks.length}
             onClick={async () => {
-              if (confirm('Xóa mọi bộ đề và tiến độ trên máy này? Không hoàn tác được.')) {
+              const linked = data.link === 'linked';
+              if (
+                confirm(
+                  linked
+                    ? 'Xóa bản sao trên máy này? Máy chủ vẫn giữ bộ đề và tiến độ, lần đồng bộ sau sẽ tải lại.'
+                    : 'Xóa mọi bộ đề và tiến độ trên máy này? Không hoàn tác được.',
+                )
+              ) {
                 await data.wipe();
                 setMessage('Đã xóa toàn bộ dữ liệu.');
               }
@@ -264,7 +285,7 @@ export function SettingsScreen() {
             <Icon name="trash" /> Xóa toàn bộ
           </button>
         </section>
-        <p className="muted center">Lernhof Study 1.0.0</p>
+        <p className="muted center">Lernhof Study 1.1.0</p>
       </main>
     </div>
   );

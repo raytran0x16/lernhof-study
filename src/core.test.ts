@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseDeck } from './deck/parse';
 import type { Deck } from './deck/schema';
@@ -47,8 +47,10 @@ describe('import', () => {
     const big = 'data:image/png;base64,' + 'A'.repeat(1_500_000);
     expect(problems(edit((d) => (d.questions[0].image = big)))).toContain('ảnh tối đa 1 MB');
   });
-  it('reads a Lernhof course pack as a deck', () => {
-    const pack = readFileSync('/home/raytran/Lernhof/backend/courses/sap-abap-s4.course.json', 'utf8');
+  // The sample course pack lives in the Lernhof repo on the owner's laptop, not on the build server.
+  const coursePack = `${process.env.HOME}/Lernhof/backend/courses/sap-abap-s4.course.json`;
+  it.skipIf(!existsSync(coursePack))('reads a Lernhof course pack as a deck', () => {
+    const pack = readFileSync(coursePack, 'utf8');
     const r = parseDeck(pack);
     expect(problems(r)).toBe('');
     if (!r.ok) return;

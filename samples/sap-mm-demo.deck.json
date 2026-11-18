@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "deck": {
+    "id": "sap-mm-demo",
+    "title": "SAP MM – bộ đề mẫu",
+    "version": "2026-11-18.1",
+    "language": "vi",
+    "project": "SAP",
+    "description": "12 câu mẫu để thử app: 3 chủ đề, có câu điểm liệt, chọn nhiều đáp án và câu gõ chữ."
+  },
+  "topics": [
+    {
+      "id": "org",
+      "title": "Cấu trúc tổ chức",
+      "description": "Client, Company Code, Plant, Storage Location, Purchasing Org."
+    },
+    {
+      "id": "p2p",
+      "title": "Procure-to-Pay",
+      "description": "Từ yêu cầu mua đến thanh toán."
+    },
+    {
+      "id": "tcode",
+      "title": "T-code thường dùng"
+    }
+  ],
+  "questions": [
+    {
+      "id": "org-001",
+      "topicId": "org",
+      "type": "single",
+      "prompt": "Đơn vị tổ chức nào là đơn vị kế toán độc lập, lập bảng cân đối kế toán riêng?",
+      "choices": [
+        "Plant",
+        "Company Code",
+        "Storage Location",
+        "Purchasing Group"
+      ],
+      "answer": 1,
+      "explanation": "Company Code là đơn vị nhỏ nhất lập được báo cáo tài chính đầy đủ. Plant (1) là nơi sản xuất/lưu kho, Storage Location (3) là vị trí trong Plant, Purchasing Group (4) là nhóm người mua.",
+      "critical": true,
+      "source": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE"
+    },
+    {
+      "id": "org-002",
+      "topicId": "org",
+      "type": "single",
+      "prompt": "Storage Location thuộc trực tiếp vào đơn vị nào?",
+      "choices": [
+        "Company Code",
+        "Purchasing Organization",
+        "Plant",
+        "Client"
+      ],
+      "answer": 2,
+      "explanation": "Mỗi Storage Location nằm trong đúng một Plant.",
+      "critical": true
+    },
+    {
+      "id": "org-003",
+      "topicId": "org",
+      "type": "single",
+      "prompt": "Đơn vị cao nhất trong hệ thống SAP là gì?",
+      "choices": [
+        "Client",
+        "Company Code",
+        "Controlling Area",
+        "Plant"
+      ],
+      "answer": 0,
+      "explanation": "Client là đơn vị cao nhất; dữ liệu master và cấu hình phụ thuộc client nằm dưới nó."
+    },
+    {
+      "id": "org-004",
+      "topicId": "org",
+      "type": "single",
+      "prompt": "Purchasing Organization chịu trách nhiệm gì?",
+      "choices": [
+        "Ghi sổ kế toán",
+        "Đàm phán điều kiện mua với nhà cung cấp",
+        "Quản lý tồn kho từng kệ",
+        "Tính lương"
+      ],
+      "answer": 1,
+      "explanation": "Purchasing Organization đàm phán giá và điều kiện mua cho một hoặc nhiều Plant."
+    },
+    {
+      "id": "p2p-001",
+      "topicId": "p2p",
+      "type": "multi",
+      "prompt": "Những chứng từ nào thuộc quy trình Procure-to-Pay?",
+      "choices": [
+        "Purchase Requisition",
+        "Sales Order",
+        "Purchase Order",
+        "Goods Receipt"
+      ],
+      "answer": [
+        0,
+        2,
+        3
+      ],
+      "explanation": "P2P: Purchase Requisition → Purchase Order → Goods Receipt → Invoice Receipt → Payment. Sales Order (2) thuộc Order-to-Cash."
+    },
+    {
+      "id": "p2p-002",
+      "topicId": "p2p",
+      "type": "single",
+      "prompt": "Thứ tự đúng của các bước trong P2P là gì?",
+      "choices": [
+        "PO → PR → GR → IR",
+        "PR → PO → GR → IR",
+        "PR → GR → PO → IR",
+        "PO → GR → PR → IR"
+      ],
+      "answer": 1,
+      "explanation": "Yêu cầu mua (PR) trước, rồi đơn mua (PO), nhận hàng (GR), cuối cùng nhận hóa đơn (IR).",
+      "critical": true
+    },
+    {
+      "id": "p2p-003",
+      "topicId": "p2p",
+      "type": "single",
+      "prompt": "Three-way match so sánh những gì?",
+      "choices": [
+        "PR, PO, GR",
+        "PO, GR, Invoice",
+        "PR, PO, Invoice",
+        "GR, Invoice, Payment"
+      ],
+      "answer": 1,
+      "explanation": "Kiểm tra số lượng và giá giữa đơn mua, phiếu nhận hàng và hóa đơn trước khi thanh toán."
+    },
+    {
+      "id": "p2p-004",
+      "topicId": "p2p",
+      "type": "single",
+      "prompt": "Movement Type 101 dùng cho nghiệp vụ nào?",
+      "choices": [
+        "Nhận hàng theo PO",
+        "Xuất hàng cho cost center",
+        "Chuyển kho giữa Plant",
+        "Hủy nhận hàng"
+      ],
+      "answer": 0,
+      "explanation": "101 = Goods Receipt cho Purchase Order. Hủy nhận hàng là 102."
+    },
+    {
+      "id": "tcode-001",
+      "topicId": "tcode",
+      "type": "text",
+      "prompt": "T-code nào dùng để nhận hàng (Goods Receipt) trong S/4HANA?",
+      "accept": [
+        "MIGO"
+      ],
+      "caseSensitive": false,
+      "explanation": "MIGO là giao dịch chung cho nhận, xuất và chuyển hàng."
+    },
+    {
+      "id": "tcode-002",
+      "topicId": "tcode",
+      "type": "text",
+      "prompt": "T-code tạo Purchase Order là gì?",
+      "accept": [
+        "ME21N"
+      ],
+      "explanation": "ME21N tạo PO, ME22N sửa, ME23N xem."
+    },
+    {
+      "id": "tcode-003",
+      "topicId": "tcode",
+      "type": "single",
+      "prompt": "MIRO dùng để làm gì?",
+      "choices": [
+        "Tạo PO",
+        "Nhận hóa đơn nhà cung cấp",
+        "Nhận hàng",
+        "Tạo nhà cung cấp"
+      ],
+      "answer": 1,
+      "explanation": "MIRO = Enter Incoming Invoice (Logistics Invoice Verification)."
+    },
+    {
+      "id": "tcode-004",
+      "topicId": "tcode",
+      "type": "single",
+      "prompt": "T-code ME51N tạo chứng từ nào?",
+      "choices": [
+        "Purchase Order",
+        "Purchase Requisition",
+        "Goods Receipt",
+        "Contract"
+      ],
+      "answer": 1,
+      "explanation": "ME51N tạo Purchase Requisition."
+    }
+  ],
+  "examTemplates": [
+    {
+      "id": "mock-8",
+      "title": "Thi thử 8 câu",
+      "count": 8,
+      "passScore": 6,
+      "minutes": 8,
+      "distribution": {
+        "org": 3,
+        "p2p": 3,
+        "tcode": 2
+      },
+      "failOnCriticalWrong": true,
+      "fixedSets": 3
+    }
+  ]
+}

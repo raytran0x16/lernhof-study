@@ -28,10 +28,23 @@ export type Attempt = {
   at: number;
 };
 
+// A module read (1.2): done or not, and when that last changed, so two devices merge by time.
+export type ReadState = { done: 0 | 1; at: number };
+
+// An interview scenario (1.2): the learner's own verdict after comparing with the model answer.
+export type SState = {
+  n: number; // times answered
+  ok: number; // times rated "passed"
+  last: 0 | 1; // the last verdict
+  at: number; // when last answered (ms)
+};
+
 export type Progress = {
   v: 1;
   q: Record<string, QState>;
   exams: Attempt[];
+  r?: Record<string, ReadState>; // by topic id
+  s?: Record<string, SState>; // by scenario id
 };
 
 export const emptyProgress = (): Progress => ({ v: 1, q: {}, exams: [] });
@@ -51,6 +64,31 @@ export function record(p: Progress, qid: string, right: boolean, now = Date.now(
     at: now,
   };
   return { ...p, q: { ...p.q, [qid]: next } };
+}
+
+export const isRead = (p: Progress, topicId: string) => p.r?.[topicId]?.done === 1;
+
+export function setRead(p: Progress, topicId: string, done: boolean, now = Date.now()): Progress {
+  return { ...p, r: { ...p.r, [topicId]: { done: done ? 1 : 0, at: now } } };
+}
+
+// Something to read: the whole material's core, or a module's lesson (schema v2).
+export const hasReading = (deck: Deck) => Boolean(deck.overview) || deck.topics.some((t) => t.lesson);
+export const hasCore = (deck: Deck) => hasReading(deck) || deck.questions.some((q) => q.critical);
+
+// Modules read, of those that have something to read.
+export function readCounts(deck: Deck, p: Progress) {
+  const withLesson = deck.topics.filter((t) => t.lesson);
+  return { read: withLesson.filter((t) => isRead(p, t.id)).length, total: withLesson.length };
+}
+
+export type SStatus = 'new' | 'passed' | 'failed';
+export const scenarioStatus = (s: SState | undefined): SStatus => (!s || s.n === 0 ? 'new' : s.last ? 'passed' : 'failed');
+
+export function rateScenario(p: Progress, sid: string, passed: boolean, now = Date.now()): Progress {
+  const s = p.s?.[sid];
+  const next: SState = { n: (s?.n ?? 0) + 1, ok: (s?.ok ?? 0) + (passed ? 1 : 0), last: passed ? 1 : 0, at: now };
+  return { ...p, s: { ...p.s, [sid]: next } };
 }
 
 export function toggleMark(p: Progress, qid: string, now = Date.now()): Progress {

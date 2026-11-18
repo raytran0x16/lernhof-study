@@ -29,10 +29,19 @@ const Attempt = z.strictObject({
   seconds: z.int().min(0),
   at: z.number().min(0),
 });
+const ReadState = z.strictObject({ done: z.union([z.literal(0), z.literal(1)]), at: z.number().min(0) });
+const SState = z.strictObject({
+  n: z.int().min(0),
+  ok: z.int().min(0),
+  last: z.union([z.literal(0), z.literal(1)]),
+  at: z.number().min(0),
+});
 export const ProgressSchema = z.strictObject({
   v: z.literal(1),
   q: z.record(z.string().max(80), QState),
   exams: z.array(Attempt).max(MAX_ATTEMPTS),
+  r: z.record(z.string().max(80), ReadState).optional(), // 1.2: modules read
+  s: z.record(z.string().max(80), SState).optional(), // 1.2: interview scenarios
 });
 const Backup = z.strictObject({
   kind: z.literal('lernhof-backup'),

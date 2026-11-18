@@ -1,27 +1,165 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "deck": {
     "id": "sap-mm-demo",
     "title": "SAP MM – bộ đề mẫu",
-    "version": "2026-11-18.1",
+    "version": "2026-11-18.2",
     "language": "vi",
     "project": "SAP",
-    "description": "12 câu mẫu để thử app: 3 chủ đề, có câu điểm liệt, chọn nhiều đáp án và câu gõ chữ."
+    "description": "Bộ đề mẫu để thử app: 3 module có bài đọc và kiến thức cốt lõi, 12 câu hỏi, 4 tình huống phỏng vấn."
+  },
+  "overview": {
+    "summary": "SAP MM (Materials Management) lo việc mua hàng và quản lý tồn kho. Mọi nghiệp vụ đều gắn vào một cấu trúc tổ chức (Client → Company Code → Plant → Storage Location, cùng Purchasing Organization), và chạy theo quy trình Procure-to-Pay: yêu cầu mua → đơn mua → nhận hàng → nhận hóa đơn → thanh toán. Mỗi bước tạo một chứng từ, và bước nhận hàng, nhận hóa đơn ghi sổ kế toán tự động sang FI.",
+    "keyPoints": [
+      "Company Code là đơn vị kế toán độc lập: mỗi Company Code có bảng cân đối kế toán riêng.",
+      "Plant thuộc một Company Code; Storage Location nằm trong một Plant.",
+      "P2P đi theo thứ tự PR → PO → GR → IR → thanh toán; mỗi bước là một chứng từ riêng.",
+      "Nhận hàng (MIGO, movement type 101) tăng tồn kho và ghi sổ vào tài khoản GR/IR.",
+      "Hóa đơn được đối chiếu ba chiều (PO, GR, hóa đơn) trước khi được thanh toán."
+    ]
   },
   "topics": [
     {
       "id": "org",
       "title": "Cấu trúc tổ chức",
-      "description": "Client, Company Code, Plant, Storage Location, Purchasing Org."
+      "description": "Client, Company Code, Plant, Storage Location, Purchasing Org.",
+      "lesson": {
+        "summary": "Cấu trúc tổ chức là khung mà mọi chứng từ MM gắn vào. Nó trả lời: ai hạch toán (Company Code), hàng ở đâu (Plant, Storage Location) và ai mua (Purchasing Organization).",
+        "keyPoints": [
+          "Client là đơn vị cao nhất của hệ thống; dữ liệu của các Client tách biệt nhau.",
+          "Company Code là đơn vị kế toán độc lập, lập bảng cân đối kế toán riêng.",
+          "Plant (nhà máy, kho, chi nhánh) được gán cho đúng một Company Code.",
+          "Storage Location là nơi chứa hàng bên trong một Plant.",
+          "Purchasing Organization đàm phán giá và điều kiện mua với nhà cung cấp cho một hoặc nhiều Plant."
+        ],
+        "sections": [
+          {
+            "heading": "Từ trên xuống dưới",
+            "body": "Client chứa mọi thứ. Bên dưới, mỗi Company Code là một pháp nhân về mặt kế toán. Mỗi Plant thuộc một Company Code, nên khi nhận hàng vào Plant, hệ thống biết ghi sổ cho pháp nhân nào. Storage Location chia nhỏ tồn kho trong Plant, ví dụ kho nguyên liệu và kho thành phẩm."
+          },
+          {
+            "heading": "Phía mua hàng",
+            "body": "Purchasing Organization là đơn vị chịu trách nhiệm mua: đàm phán điều kiện với nhà cung cấp và chịu trách nhiệm về đơn mua. Nó được gán cho các Plant mà nó mua hàng cho. Purchasing Group là người hoặc nhóm người mua cụ thể xử lý hằng ngày."
+          },
+          {
+            "heading": "Vì sao phải thiết kế đúng từ đầu",
+            "body": "Cấu trúc tổ chức quyết định tồn kho được định giá ở đâu, chứng từ kế toán thuộc pháp nhân nào và ai được phép mua cho ai. Sửa nó sau khi hệ thống đã chạy rất tốn kém, nên đây là bước đầu tiên của mọi dự án triển khai."
+          }
+        ],
+        "terms": [
+          {
+            "term": "Client",
+            "meaning": "Đơn vị cao nhất của hệ thống SAP; mỗi Client có dữ liệu riêng."
+          },
+          {
+            "term": "Company Code",
+            "meaning": "Đơn vị kế toán độc lập, có bảng cân đối kế toán riêng."
+          },
+          {
+            "term": "Plant",
+            "meaning": "Nhà máy, kho hay chi nhánh; thuộc một Company Code."
+          },
+          {
+            "term": "Storage Location",
+            "meaning": "Nơi chứa hàng trong một Plant."
+          },
+          {
+            "term": "Purchasing Organization",
+            "meaning": "Đơn vị đàm phán và chịu trách nhiệm mua hàng."
+          }
+        ],
+        "sources": [
+          "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE"
+        ]
+      }
     },
     {
       "id": "p2p",
       "title": "Procure-to-Pay",
-      "description": "Từ yêu cầu mua đến thanh toán."
+      "description": "Từ yêu cầu mua đến thanh toán.",
+      "lesson": {
+        "summary": "Procure-to-Pay là đường đi của một lần mua hàng: từ lúc cần hàng đến lúc trả tiền cho nhà cung cấp. Mỗi bước tạo một chứng từ, và các bước sau tham chiếu bước trước.",
+        "keyPoints": [
+          "Thứ tự: Purchase Requisition (PR) → Purchase Order (PO) → Goods Receipt (GR) → Invoice Receipt (IR) → thanh toán.",
+          "PR là yêu cầu nội bộ, chưa ràng buộc với nhà cung cấp; PO mới là cam kết với nhà cung cấp.",
+          "GR theo PO dùng movement type 101 và tăng tồn kho; hủy GR dùng 102.",
+          "Three-way match so sánh PO, GR và hóa đơn về số lượng và giá.",
+          "GR ghi Có tài khoản GR/IR, hóa đơn ghi Nợ GR/IR: khoản này cân bằng khi hàng và hóa đơn khớp nhau."
+        ],
+        "sections": [
+          {
+            "heading": "Từ nhu cầu đến đơn mua",
+            "body": "Một bộ phận cần hàng thì tạo Purchase Requisition. Người mua chuyển PR thành Purchase Order gửi nhà cung cấp, với giá, số lượng và ngày giao. Từ đây hệ thống biết hàng nào đang được chờ."
+          },
+          {
+            "heading": "Nhận hàng",
+            "body": "Khi hàng đến, kho ghi nhận Goods Receipt theo PO (movement type 101). Tồn kho tăng ngay, và kế toán tự động ghi Nợ tồn kho, Có tài khoản trung gian GR/IR. Nhận nhầm thì hủy bằng movement type 102."
+          },
+          {
+            "heading": "Hóa đơn và thanh toán",
+            "body": "Hóa đơn của nhà cung cấp được nhập trong bước Invoice Verification và đối chiếu với PO và GR (three-way match). Nếu khớp trong dung sai, hóa đơn ghi Nợ GR/IR, Có công nợ nhà cung cấp, rồi được thanh toán. Lệch quá dung sai thì hóa đơn bị khóa thanh toán cho đến khi được xử lý."
+          }
+        ],
+        "terms": [
+          {
+            "term": "PR (Purchase Requisition)",
+            "meaning": "Yêu cầu mua nội bộ."
+          },
+          {
+            "term": "PO (Purchase Order)",
+            "meaning": "Đơn mua gửi nhà cung cấp."
+          },
+          {
+            "term": "GR (Goods Receipt)",
+            "meaning": "Nhận hàng vào kho."
+          },
+          {
+            "term": "IR (Invoice Receipt)",
+            "meaning": "Nhận và kiểm tra hóa đơn của nhà cung cấp."
+          },
+          {
+            "term": "GR/IR",
+            "meaning": "Tài khoản trung gian giữa nhận hàng và nhận hóa đơn."
+          }
+        ]
+      }
     },
     {
       "id": "tcode",
-      "title": "T-code thường dùng"
+      "title": "T-code thường dùng",
+      "lesson": {
+        "summary": "Mỗi bước P2P có một transaction quen thuộc. Thuộc chúng giúp bạn đi nhanh trong hệ thống và trả lời trôi chảy khi phỏng vấn.",
+        "keyPoints": [
+          "ME51N tạo Purchase Requisition.",
+          "ME21N tạo Purchase Order.",
+          "MIGO ghi nhận hàng (và các chuyển động kho khác).",
+          "MIRO nhập và kiểm tra hóa đơn nhà cung cấp."
+        ],
+        "sections": [
+          {
+            "heading": "Cách nhớ",
+            "body": "Chữ N ở cuối (ME51N, ME21N) là giao diện \"Enjoy\" một màn hình. ME5x là nhóm Purchase Requisition, ME2x là nhóm Purchase Order. MIGO gom mọi chuyển động hàng hóa vào một màn hình; MIRO là Logistics Invoice Verification."
+          }
+        ],
+        "terms": [
+          {
+            "term": "ME51N",
+            "meaning": "Tạo Purchase Requisition."
+          },
+          {
+            "term": "ME21N",
+            "meaning": "Tạo Purchase Order."
+          },
+          {
+            "term": "MIGO",
+            "meaning": "Nhận hàng và các chuyển động kho."
+          },
+          {
+            "term": "MIRO",
+            "meaning": "Nhập hóa đơn nhà cung cấp."
+          }
+        ]
+      }
     }
   ],
   "questions": [
@@ -195,6 +333,77 @@
       "explanation": "ME51N tạo Purchase Requisition."
     }
   ],
+  "scenarios": [
+    {
+      "id": "org-s01",
+      "topicId": "org",
+      "title": "Hai nhà máy, một công ty",
+      "situation": "Công ty khách hàng có một pháp nhân, hai nhà máy ở Bình Dương và Hà Nội. Mỗi nhà máy có kho nguyên liệu và kho thành phẩm. Phòng mua hàng ở trụ sở mua cho cả hai nhà máy.",
+      "question": "Bạn sẽ đề xuất cấu trúc tổ chức MM cho công ty này như thế nào, và vì sao?",
+      "modelAnswer": "Một Company Code cho pháp nhân duy nhất. Hai Plant, Bình Dương và Hà Nội, cùng gán vào Company Code đó, để tồn kho và ghi sổ của từng nhà máy tách biệt nhưng cùng một bảng cân đối kế toán. Mỗi Plant có hai Storage Location: nguyên liệu và thành phẩm. Một Purchasing Organization ở trụ sở, gán cho cả hai Plant, vì việc đàm phán với nhà cung cấp là tập trung. Các Purchasing Group có thể chia theo nhóm hàng hoặc theo người mua.",
+      "keyPoints": [
+        "Một Company Code vì chỉ có một pháp nhân",
+        "Hai Plant, gán vào cùng Company Code",
+        "Storage Location riêng cho nguyên liệu và thành phẩm trong mỗi Plant",
+        "Một Purchasing Organization tập trung, gán cho cả hai Plant"
+      ],
+      "followUps": [
+        "Nếu sau này mở một pháp nhân mới ở Đà Nẵng thì cấu trúc thay đổi ra sao?",
+        "Khi nào nên có Purchasing Organization riêng cho từng Plant?"
+      ],
+      "source": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE"
+    },
+    {
+      "id": "p2p-s01",
+      "topicId": "p2p",
+      "title": "Hóa đơn bị khóa thanh toán",
+      "situation": "Kế toán báo một hóa đơn nhà cung cấp đã nhập nhưng không được thanh toán. PO đặt 100 cái giá 50.000 đ; kho nhận 100 cái; hóa đơn ghi 100 cái giá 58.000 đ.",
+      "question": "Chuyện gì đang xảy ra và bạn xử lý thế nào?",
+      "modelAnswer": "Đây là three-way match: hệ thống so PO, GR và hóa đơn. Số lượng khớp nhưng giá lệch 16 %, vượt dung sai, nên hóa đơn được ghi nhận nhưng bị khóa thanh toán. Cần hỏi bộ phận mua: nếu giá mới đúng (nhà cung cấp tăng giá có thỏa thuận) thì sửa điều kiện giá và gỡ khóa hóa đơn; nếu sai thì yêu cầu nhà cung cấp gửi hóa đơn điều chỉnh. Không nên nới dung sai chỉ để hóa đơn qua.",
+      "keyPoints": [
+        "Nhận ra đây là three-way match giữa PO, GR và hóa đơn",
+        "Chỉ ra giá lệch vượt dung sai nên hóa đơn bị khóa",
+        "Kiểm tra với bộ phận mua xem giá nào đúng",
+        "Gỡ khóa sau khi xác nhận, hoặc yêu cầu hóa đơn điều chỉnh"
+      ],
+      "followUps": [
+        "Nếu lệch là số lượng (nhận 90, hóa đơn 100) thì khác gì?",
+        "Tài khoản GR/IR lúc này đang có số dư thế nào?"
+      ]
+    },
+    {
+      "id": "p2p-s02",
+      "topicId": "p2p",
+      "title": "Nhận nhầm số lượng",
+      "situation": "Thủ kho ghi nhận hàng theo PO 200 thùng, nhưng thực tế chỉ nhận 120 thùng. Hóa đơn chưa về.",
+      "question": "Bạn hướng dẫn thủ kho sửa thế nào để tồn kho và kế toán đúng?",
+      "modelAnswer": "Hủy chứng từ nhận hàng sai bằng MIGO, chức năng hủy, tạo movement type 102 đảo lại 200 thùng: tồn kho và bút toán GR/IR được đảo. Sau đó ghi nhận lại đúng 120 thùng bằng movement type 101 theo PO. Phần còn lại của PO vẫn mở để nhận tiếp. Vì hóa đơn chưa về nên chưa có gì phải sửa bên Invoice Verification.",
+      "keyPoints": [
+        "Hủy GR sai bằng movement type 102 (MIGO)",
+        "Ghi nhận lại số đúng bằng movement type 101",
+        "Hiểu rằng tồn kho và bút toán GR/IR được đảo theo",
+        "Phần chưa nhận của PO vẫn mở"
+      ],
+      "followUps": [
+        "Nếu hóa đơn 200 thùng đã được nhập rồi thì sao?"
+      ]
+    },
+    {
+      "id": "tcode-s01",
+      "topicId": "tcode",
+      "title": "Đi hết một vòng mua hàng",
+      "situation": "Người phỏng vấn muốn biết bạn có từng thao tác thật trên hệ thống hay không.",
+      "question": "Hãy kể các transaction bạn dùng để đi hết một vòng Procure-to-Pay, theo đúng thứ tự.",
+      "modelAnswer": "ME51N tạo Purchase Requisition; ME21N tạo Purchase Order tham chiếu PR; MIGO ghi nhận hàng theo PO với movement type 101; MIRO nhập hóa đơn và hệ thống đối chiếu ba chiều; cuối cùng thanh toán cho nhà cung cấp bên FI. Nói thêm vài điểm từng gặp, ví dụ hóa đơn bị khóa do lệch giá, cho thấy kinh nghiệm thật.",
+      "keyPoints": [
+        "ME51N cho Purchase Requisition",
+        "ME21N cho Purchase Order",
+        "MIGO với movement type 101 cho nhận hàng",
+        "MIRO cho hóa đơn",
+        "Thứ tự đúng PR → PO → GR → IR → thanh toán"
+      ]
+    }
+  ],
   "examTemplates": [
     {
       "id": "mock-8",
@@ -207,7 +416,6 @@
         "p2p": 3,
         "tcode": 2
       },
-      "failOnCriticalWrong": true,
       "fixedSets": 3
     }
   ]

@@ -10,8 +10,7 @@ import { go } from '../router';
 
 export const setLabel = (set: number | null) => (set === null ? 'Đề ngẫu nhiên' : `Đề ${set}`);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const rule = (t: ExamTemplate) =>
-  `${t.count} câu · ${t.minutes} phút · đạt từ ${t.passScore} câu${t.failOnCriticalWrong ? ' · sai câu điểm liệt là trượt' : ''}`;
+const rule = (t: ExamTemplate) => `${t.count} câu · ${t.minutes} phút · đạt từ ${t.passScore} câu`;
 
 // Thi thử: per template a random draw and the fixed sets, each with its last score.
 export function ExamList({ deck }: { deck: Deck }) {
@@ -80,11 +79,6 @@ export function ExamIntro({ deck, templateId, set }: { deck: Deck; templateId: s
             <li>
               <strong>{t.minutes}</strong> phút
             </li>
-            {t.failOnCriticalWrong && (
-              <li>
-                <Icon name="bolt" /> Sai một câu điểm liệt là trượt
-              </li>
-            )}
           </ul>
         </section>
         <section className="card">
@@ -254,6 +248,11 @@ export function ExamResult({ deck, attemptId }: { deck: Deck; attemptId: string 
         <section className={`card verdict-card ${a.passed ? 'ok' : 'ko'}`}>
           <p className="verdict-word">{a.passed ? 'ĐẠT' : 'KHÔNG ĐẠT'}</p>
           <p>{reason(a)}</p>
+          {a.criticalWrong > 0 && (
+            <button type="button" className="btn small" onClick={() => go(`/d/${id}/core`)}>
+              <Icon name="core" /> Sai {a.criticalWrong} câu cốt lõi · ôn kiến thức cốt lõi
+            </button>
+          )}
           <ul className="facts row">
             <li>
               <strong>
@@ -293,7 +292,7 @@ export function ExamResult({ deck, attemptId }: { deck: Deck; attemptId: string 
                 </span>
                 <span className="review-text">
                   <b>Câu {r.i + 1}</b>
-                  {r.q?.critical && <Icon name="bolt" />} {r.q ? r.q.prompt : '(câu đã bị bỏ khỏi bộ đề)'}
+                  {r.q?.critical && <Icon name="core" />} {r.q ? r.q.prompt : '(câu đã bị bỏ khỏi bộ đề)'}
                 </span>
               </button>
             </li>
@@ -312,10 +311,12 @@ export function ExamResult({ deck, attemptId }: { deck: Deck; attemptId: string 
   );
 }
 
+// Since 1.2 only the score decides. An attempt made before could still have failed on a critical
+// question with enough points: it says so, since its verdict was stored then.
 function reason(a: Attempt) {
   if (a.passed) return `Đúng ${a.score} trên ${a.count} câu.`;
-  if (a.score >= a.passScore && a.criticalWrong) return `Sai ${a.criticalWrong} câu điểm liệt.`;
-  return `Chưa đủ điểm: ${a.score}/${a.count}, cần ${a.passScore}.${a.criticalWrong ? ` Sai ${a.criticalWrong} câu điểm liệt.` : ''}`;
+  if (a.score >= a.passScore) return 'Trượt theo luật điểm liệt của bản cũ.';
+  return `Chưa đủ điểm: ${a.score}/${a.count}, cần ${a.passScore}.`;
 }
 
 // Xem lại một câu: what was chosen (red), the right answer (green), why, and the source.

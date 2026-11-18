@@ -2,12 +2,13 @@ import type { Deck, ExamTemplate, Question } from '../deck/schema';
 import { type Answer, isRight } from './answer';
 import type { Attempt } from './progress';
 
-// Mock exams: a template says how many questions, how many must be right, how long, how many per
-// topic and whether one wrong critical question fails the exam. A fixed set ("Đề 3") is always the
-// same draw (seeded by deck, template and number); a random one is a new draw each time.
+// Mock exams: a template says how many questions, how many must be right, how long and how many
+// per topic. A fixed set ("Đề 3") is always the same draw (seeded by deck, template and number); a
+// random one is a new draw each time. Since 1.2 a wrong core question ("critical") no longer fails
+// the exam (owner, 2026-11-18): it is only counted, so the result can send the learner back to it.
 
 // A deck without templates still gets one: up to 30 questions, 80 % to pass, a minute each, spread
-// over the topics by their size, and the critical rule when the deck has critical questions.
+// over the topics by their size.
 export function templatesOf(deck: Deck): ExamTemplate[] {
   if (deck.examTemplates?.length) return deck.examTemplates;
   const count = Math.min(30, deck.questions.length);
@@ -18,7 +19,6 @@ export function templatesOf(deck: Deck): ExamTemplate[] {
       count,
       passScore: Math.max(1, Math.ceil(count * 0.8)),
       minutes: count,
-      failOnCriticalWrong: deck.questions.some((q) => q.critical),
       fixedSets: deck.questions.length > count ? 5 : 1,
     },
   ];
@@ -127,7 +127,6 @@ export function scoreExam(deck: Deck, t: ExamTemplate, s: ExamSession, now = Dat
     if (right) score++;
     else if (q.critical) criticalWrong++;
   }
-  const failsCritical = t.failOnCriticalWrong === true && criticalWrong > 0;
   return {
     id: `${now.toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
     templateId: t.id,
@@ -137,7 +136,7 @@ export function scoreExam(deck: Deck, t: ExamTemplate, s: ExamSession, now = Dat
     score,
     count: s.qids.length,
     passScore: t.passScore,
-    passed: score >= t.passScore && !failsCritical,
+    passed: score >= t.passScore,
     criticalWrong,
     seconds: Math.round((Math.min(now, s.deadline) - s.startedAt) / 1000),
     at: now,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import sample from '../samples/sap-mm-demo.deck.json';
 import type { Deck } from './deck/schema';
 import { keepProgress } from './engine/merge';
-import { emptyProgress, type Progress, record, toggleMark } from './engine/progress';
+import { emptyProgress, type Progress, rateScenario, record, setRead, toggleMark } from './engine/progress';
 import { canon, compareVersions, mergeProgress } from './engine/sync';
 import type { Remote, ServerDeck } from './sync/api';
 import { emptyMeta, type Local, type Meta, runSync } from './sync/run';
@@ -30,6 +30,17 @@ describe('mergeProgress', () => {
     expect(mergeProgress(marked, unmarked).q['org-001'].mark).toBeUndefined();
     const legacy: Progress = { v: 1, q: { 'org-001': { n: 0, ok: 0, last: 0, streak: 0, at: 0, mark: true } }, exams: [] };
     expect(mergeProgress(answered, legacy).q['org-001']).toMatchObject({ n: 1, mark: true });
+  });
+
+  it('keeps the read mark and the scenario verdict changed last (1.2), and adds none to old progress', () => {
+    const a = rateScenario(setRead(emptyProgress(), 'org', true, 100), 'p2p-s01', false, 100);
+    const b = rateScenario(setRead(emptyProgress(), 'org', false, 200), 'p2p-s01', true, 50);
+    const m = mergeProgress(a, b);
+    expect(m.r?.org).toEqual({ done: 0, at: 200 });
+    expect(m.s?.['p2p-s01']).toMatchObject({ last: 0, at: 100 });
+    expect(canon(mergeProgress(m, m))).toBe(canon(m));
+    const old = record(emptyProgress(), 'org-001', true, 1);
+    expect(mergeProgress(old, old)).toEqual(old);
   });
 
   it('compares versions number by number', () => {

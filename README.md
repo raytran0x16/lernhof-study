@@ -1,30 +1,46 @@
 # Lernhof Study (Android + web)
 
-A study app in the style of a driving-licence practice app, for decks made by the `@GenDeck` skill in
-a Claude project (deck schema v1). It also reads Lernhof course packs (multiple choice and one-gap
-fill-in questions; flashcards and code tasks are skipped).
+A study app for decks made by the `@GenDeck` skill in a Claude project (deck schema v2, v1 still
+read; the skill itself is `skill/gendeck/SKILL.md`, uploaded to claude.ai). A deck has three parts,
+one tab each: **Học** (the material condensed to its core, read module by module), **Thi thử**
+(questions checked by the app) and **Phỏng vấn** (real scenarios answered like in an interview,
+kept apart from the test). It also reads Lernhof course packs (each lesson's theory becomes the
+module's reading; multiple choice and one-gap fill-in questions; flashcards and code tasks are
+skipped).
 
 The same app runs in two places:
 
 - **Web** at <https://lernhof-study.vercel.app>: the owner's library. Sign in with the owner's
-  password, import decks there, see the progress made on the phone.
-- **Android app**: paired once with the web, it downloads every deck, works fully offline, and sends
-  its answers to the server whenever it has a network.
+  password (asked once a year), import decks there, see the progress made on the phone.
+- **Android app**: no account, it opens on the library and imports decks itself. Paired once with
+  the web (an option in Settings), it downloads every deck, works fully offline, and sends its
+  answers to the server whenever it has a network.
 
 ## What it does
 
 - **Library**: import a `.json` file (file picker: Downloads, Drive, …) or paste Claude's ```json block.
   Re-importing the same `deck.id` keeps progress by question id and says what was added, changed, removed.
-- **Per deck**: overview with progress, study by topic (all / not learned / wrong, two rings),
-  "wrong now", bookmarks, critical questions, new questions.
+- **Per deck** (1.2): Tổng quan with how far the reading, the questions and the interview have come;
+  tiles for reading, core knowledge, mock exams, interview, wrong now and bookmarks.
+- **Học**: "Cốt lõi của toàn bộ tài liệu" (the deck's `overview`), then each module's reading
+  (`lesson`: summary, core ideas, short sections, terms, sources) with "Đã đọc xong", and its
+  questions on a second view (all / not done / wrong, two rings).
+- **Kiến thức cốt lõi** (replaced "câu điểm liệt" in 1.2): every core idea of every module on one
+  page, then the core questions (`critical: true`) to practise. A wrong core question no longer fails
+  a mock exam; the result names them.
 - **Mock exams**: from `examTemplates` (or a default one): a random draw by topic quota, or fixed sets
-  (Đề 1…n, always the same draw), timer, pass score, critical rule, graded at the end or at once,
-  auto-advance, question grid; result with reason, filters and review with explanations.
-- **Results**: learned / right / wrong, "ready" = right twice in a row, exam history.
+  (Đề 1…n, always the same draw), timer, pass score, graded at the end or at once, auto-advance,
+  question grid; result with reason, filters and review with explanations.
+- **Phỏng vấn** (1.2): scenarios by module: the situation, the interviewer's question, the learner's
+  answer (typed, kept on the device until rated, or said aloud), then the model answer, the points it
+  must contain (ticked by the learner, ~70 % to pass), follow-up questions, and the learner's own
+  verdict. "Buổi phỏng vấn thử": 5 in a row, not yet passed first.
+- **Results**: modules read, questions learned / right / wrong, "ready" = right twice in a row,
+  interview verdicts, exam history.
 - **Sync** (1.1): at start, after an import, 15 s after answers, when the app comes back, when the
   network returns, and again by itself after a failure (20 s, 40 s, … up to 5 min).
   Progress is merged per question (the later answer wins, bookmarks by when they changed, exams
-  are a union), never overwritten. A deck removed on one device is removed everywhere.
+  are a union; read marks and interview verdicts by when they changed), never overwritten. A deck removed on one device is removed everywhere.
 - **Settings**: pairing (phone) or pairing codes, devices and sign-out (web); backup to one JSON file,
   restore from it, wipe this device's copy.
 
@@ -40,7 +56,8 @@ The same app runs in two places:
 ## Security and privacy
 
 - One owner. The web signs in with a password whose scrypt hash (N=2^15, r=8, p=3) is the only copy
-  on the server; the session is a `__Host-` cookie (HttpOnly, Secure, SameSite=Strict, 30 days), and
+  on the server; the session is a `__Host-` cookie (HttpOnly, Secure, SameSite=Strict, 365 days since
+  1.2: the owner asked for no logins, and the web is public, so the password stays but is rare), and
   a change sent with it must come from the site itself (Origin). 5 wrong passwords per address and
   30 in total per 15 minutes, then 429.
 - A phone pairs with a code made on the web: 8 characters, 10 minutes, once; 10 wrong codes per
@@ -57,6 +74,14 @@ The same app runs in two places:
 - No cloud backup or device transfer of app data (`allowBackup=false`, data extraction rules);
   the file provider exposes only the cache folder (the backup file being shared).
 - Release build, not debuggable, signed with a key outside the repo (see below).
+
+## Deck content (@GenDeck)
+
+`skill/gendeck/SKILL.md` is the skill that writes decks in a Claude project: what to write (the
+condensed reading, core ideas, questions, interview scenarios), schema v2, and a Python validator
+that agrees with `src/deck/schema.ts` (tested on the sample and on broken files). After changing the
+schema, change the skill with it and upload it again to claude.ai (Settings → Capabilities → Skills).
+`samples/sap-mm-demo.deck.json` is a v2 deck the tests read.
 
 ## Develop
 
@@ -102,8 +127,9 @@ Over a USB cable, step by step: `./install-phone.sh` (Developer options → USB 
 allow → it installs and opens the app). Or copy the APK to the phone (Drive, Telegram, e-mail), open
 it, allow "Install unknown apps", and "Install anyway" if Play Protect asks.
 
-Then pair once: on the web, Settings → **Tạo mã ghép nối**; on the phone, Settings → **Đồng bộ với
-web** → type the code → **Kết nối**.
+The app needs no account: it opens on the library, and decks can be imported on the phone itself.
+To have decks imported on the web reach the phone, pair once: on the web, Settings → **Tạo mã ghép
+nối**; on the phone, Settings → **Đồng bộ với web** → type the code → **Kết nối**.
 
 iPhone: needs a Mac with Xcode (`npx cap add ios`), not possible from Linux. The web works in Safari,
 but it needs the network.

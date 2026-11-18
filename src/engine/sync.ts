@@ -1,4 +1,4 @@
-import { type Attempt, MAX_ATTEMPTS, type Progress, type QState } from './progress';
+import { type Attempt, MAX_ATTEMPTS, type Progress, type QState, type ReadState, type SState } from './progress';
 
 // Rules shared by the phone, the web app and the server, so every copy of a deck's progress ends
 // up the same whichever device syncs first.
@@ -6,7 +6,8 @@ import { type Attempt, MAX_ATTEMPTS, type Progress, type QState } from './progre
 // Two copies of one deck's progress become one. A question keeps the copy answered last (its
 // counts come with it: counting answers on two devices separately cannot be summed without a log);
 // its bookmark keeps the copy changed last, or either one when neither knows when (marks made
-// before 1.1). Exams are the union by id, newest first.
+// before 1.1). Exams are the union by id, newest first. Read marks and scenario verdicts (1.2)
+// keep the copy changed last.
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const q: Record<string, QState> = {};
   for (const id of new Set([...Object.keys(a.q), ...Object.keys(b.q)])) {
@@ -26,7 +27,20 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const seen = new Map<string, Attempt>();
   for (const e of [...a.exams, ...b.exams]) if (!seen.has(e.id)) seen.set(e.id, e);
   const exams = [...seen.values()].sort((m, n) => n.at - m.at).slice(0, MAX_ATTEMPTS);
-  return { v: 1, q, exams };
+  const r = latest<ReadState>(a.r, b.r, (x, y) => y.at > x.at || (y.at === x.at && y.done > x.done));
+  const s = latest<SState>(a.s, b.s, (x, y) => y.at > x.at || (y.at === x.at && y.n > x.n));
+  return { v: 1, q, exams, ...(r ? { r } : {}), ...(s ? { s } : {}) };
+}
+
+// Per key the copy `newer` prefers; nothing when neither side has the map (progress before 1.2).
+function latest<T>(a: Record<string, T> | undefined, b: Record<string, T> | undefined, newer: (x: T, y: T) => boolean) {
+  if (!a && !b) return undefined;
+  const out: Record<string, T> = { ...a };
+  for (const [k, y] of Object.entries(b ?? {})) {
+    const x = out[k];
+    out[k] = x === undefined || newer(x, y) ? y : x;
+  }
+  return out;
 }
 
 // JSON with sorted keys: PostgreSQL's jsonb reorders keys, so "did the merge change anything?"

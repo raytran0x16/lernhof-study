@@ -36,8 +36,8 @@ export function QuestionView(props: {
       <div className="q-head">
         <span className="q-num">Câu {props.number}</span>
         {q.critical && (
-          <span className="critical" title="Câu điểm liệt">
-            <Icon name="bolt" /> Điểm liệt
+          <span className="critical" title="Câu hỏi về kiến thức cốt lõi">
+            <Icon name="core" /> Cốt lõi
           </span>
         )}
         <span className="q-id">[{q.id}]</span>

@@ -18,7 +18,9 @@ type Device = { id: string; kind: 'web' | 'phone' };
 // without credentials: a phone proves itself with its bearer token, never with a cookie.
 const APP_ORIGINS = ['https://localhost', 'capacitor://localhost'];
 const COOKIE = '__Host-lhs';
-const WEB_DAYS = 30;
+// The owner signs in on the web once a year (2026-11-18: "it only runs on my devices, no logins"):
+// the phone needs no account at all, and the password stays because the web is public.
+const WEB_DAYS = 365;
 const MAX_DECK_BYTES = 4_000_000; // a Vercel Function takes at most 4.5 MB per request
 const MAX_DECKS = 200;
 const MAX_TOTAL_BYTES = 400_000_000; // Neon's free plan holds 0.5 GB

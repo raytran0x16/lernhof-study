@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { parseDeck } from '../../deck/parse';
 import type { Deck } from '../../deck/schema';
 import type { MergeSummary } from '../../engine/merge';
-import { countsOf } from '../../engine/progress';
+import { countsOf, readCounts } from '../../engine/progress';
 import { makeBackup, readBackup } from '../../store/backup';
 import { useData } from '../../store/app-data';
 import { native } from '../../sync/api';
@@ -30,17 +30,9 @@ export function Library() {
         }
       />
       <main className="content">
+        {/* The phone needs no account (owner, 2026-11-18): it opens on the library, and syncing
+            with the web is only an option in Settings. */}
         <SyncLine />
-        {native && data.link === 'unlinked' && (
-          <button type="button" className="banner info" onClick={() => go('/settings')}>
-            <Icon name="cloud" />
-            <span>
-              <strong>Đồng bộ với web</strong>
-              <small>Ghép nối một lần để bộ đề nhập trên web tự về máy này.</small>
-            </span>
-            <span className="banner-go">Ghép nối</span>
-          </button>
-        )}
         {examDeck && (
           <button type="button" className="banner" onClick={() => go('/exam')}>
             <Icon name="timer" />
@@ -54,12 +46,13 @@ export function Library() {
         {data.decks.length === 0 ? (
           <Empty>
             Chưa có bộ đề nào. Trong Claude project, gõ <b>@GenDeck</b>, tải file <code>.json</code> về, rồi bấm
-            <b> Thêm bộ đề</b>{native ? ' (hoặc nhập trên web, rồi đồng bộ)' : ''}. App cũng nhận course pack của Lernhof.
+            <b> Thêm bộ đề</b>. App cũng nhận course pack của Lernhof.{native ? ' Muốn bộ đề nhập trên web tự về máy này: Cài đặt → Đồng bộ với web.' : ''}
           </Empty>
         ) : (
           <ul className="deck-list">
             {data.decks.map((d) => {
               const c = countsOf(d.questions, data.progress(d.deck.id));
+              const reading = readCounts(d, data.progress(d.deck.id));
               return (
                 <li key={d.deck.id}>
                   <button type="button" className="deck-card" onClick={() => go(`/d/${d.deck.id}`)}>
@@ -70,7 +63,8 @@ export function Library() {
                     <strong className="deck-title">{d.deck.title}</strong>
                     <Bar c={c} thin />
                     <span className="deck-meta">
-                      {c.learned}/{c.total} đã học · {c.right} đúng
+                      {reading.total > 0 && `${reading.read}/${reading.total} module đã đọc · `}
+                      {c.right}/{c.total} câu đúng
                       {c.wrong > 0 && <span className="pill ko">{c.wrong} đang sai</span>}
                     </span>
                   </button>
@@ -171,12 +165,15 @@ export function ImportScreen() {
           <section className="card success" role="status">
             <h2>{outcome.kind === 'added' ? 'Đã thêm bộ đề' : 'Đã cập nhật bộ đề'}</h2>
             <p>
-              <strong>{outcome.deck.deck.title}</strong> · {outcome.deck.questions.length} câu · {outcome.deck.topics.length} chủ đề
+              <strong>{outcome.deck.deck.title}</strong> · {outcome.deck.topics.length} module
+              {outcome.deck.topics.some((t) => t.lesson) && ` (${outcome.deck.topics.filter((t) => t.lesson).length} có bài đọc)`} ·{' '}
+              {outcome.deck.questions.length} câu hỏi
+              {(outcome.deck.scenarios?.length ?? 0) > 0 && ` · ${outcome.deck.scenarios!.length} tình huống phỏng vấn`}
             </p>
             {outcome.kind === 'updated' && (
               <p className="muted">
                 v{outcome.summary.from} → v{outcome.summary.to}: thêm {outcome.summary.added}, sửa {outcome.summary.changed}, bỏ{' '}
-                {outcome.summary.removed}. Tiến độ các câu còn lại được giữ.
+                {outcome.summary.removed} (câu hỏi và tình huống). Tiến độ các phần còn lại được giữ.
               </p>
             )}
             {outcome.note && <p className="muted">{outcome.note}</p>}
@@ -285,7 +282,7 @@ export function SettingsScreen() {
             <Icon name="trash" /> Xóa toàn bộ
           </button>
         </section>
-        <p className="muted center">Lernhof Study 1.1.0</p>
+        <p className="muted center">Lernhof Study 1.2.0</p>
       </main>
     </div>
   );

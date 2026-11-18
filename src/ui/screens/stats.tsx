@@ -1,6 +1,6 @@
 import type { Deck } from '../../deck/schema';
 import { templatesOf } from '../../engine/exam';
-import { countsOf, inScope, percent } from '../../engine/progress';
+import { countsOf, inScope, isRead, percent, readCounts, scenarioStatus } from '../../engine/progress';
 import { useData } from '../../store/app-data';
 import { Bar, DeckTabs, Ring, TopBar } from '../parts';
 import { go } from '../router';
@@ -18,6 +18,13 @@ export function Stats({ deck }: { deck: Deck }) {
   const fixedPassed = new Set(p.exams.filter((a) => a.set !== null && a.passed).map((a) => `${a.templateId}|${a.set}`));
   const random = p.exams.filter((a) => a.set === null);
   const titles = new Map(templates.map((t) => [t.id, t.title]));
+  const reading = readCounts(deck, p);
+  const scenarios = deck.scenarios ?? [];
+  const sc = { passed: 0, failed: 0 };
+  for (const x of scenarios) {
+    const st = scenarioStatus(p.s?.[x.id]);
+    if (st !== 'new') sc[st]++;
+  }
   return (
     <div className="screen with-tabs">
       <TopBar title="Kết quả" sub={deck.deck.title} backTo={`/d/${id}`} />
@@ -28,8 +35,35 @@ export function Stats({ deck }: { deck: Deck }) {
         </section>
         <p className="muted small">“Sẵn sàng” = số câu bạn đã trả lời đúng 2 lần liên tiếp gần nhất ({c.ready}/{c.total}).</p>
 
+        {reading.total > 0 && (
+          <section className="card">
+            <h2>Đọc tài liệu</h2>
+            <ul className="facts row">
+              <li>
+                <strong>{reading.total}</strong>module có bài đọc
+              </li>
+              <li>
+                <strong className="ok-text">{reading.read}</strong>đã đọc
+              </li>
+              <li>
+                <strong>{reading.total - reading.read}</strong>chưa đọc
+              </li>
+            </ul>
+            <ul className="topic-bars">
+              {deck.topics
+                .filter((t) => t.lesson)
+                .map((t) => (
+                  <li key={t.id} className="read-row">
+                    <span>{t.title}</span>
+                    <span className={`pill ${isRead(p, t.id) ? 'ok' : 'soft'}`}>{isRead(p, t.id) ? 'Đã đọc' : 'Chưa đọc'}</span>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        )}
+
         <section className="card">
-          <h2>Kết quả học</h2>
+          <h2>Câu hỏi</h2>
           <ul className="facts row">
             <li>
               <strong>{c.total}</strong>tổng số câu
@@ -56,6 +90,27 @@ export function Stats({ deck }: { deck: Deck }) {
             })}
           </ul>
         </section>
+
+        {scenarios.length > 0 && (
+          <section className="card">
+            <h2>Phỏng vấn</h2>
+            <ul className="facts row">
+              <li>
+                <strong>{scenarios.length}</strong>tình huống
+              </li>
+              <li>
+                <strong className="ok-text">{sc.passed}</strong>đạt
+              </li>
+              <li>
+                <strong className="ko-text">{sc.failed}</strong>chưa đạt
+              </li>
+              <li>
+                <strong>{scenarios.length - sc.passed - sc.failed}</strong>chưa làm
+              </li>
+            </ul>
+            <p className="muted small">Theo lần tự chấm gần nhất của mỗi tình huống.</p>
+          </section>
+        )}
 
         <section className="card">
           <h2>Kết quả thi</h2>

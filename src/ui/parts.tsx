@@ -48,11 +48,14 @@ export function Ring({ value, label, tone }: { value: number; label: string; ton
 
 export const pct = percent;
 
-export function DeckTabs({ id, here }: { id: string; here: 'home' | 'topics' | 'exams' | 'stats' }) {
+// Learning (reading) first, then the two ways of being tested, kept apart (owner, 2026-11-18): the
+// mock exam's questions and the interview's real scenarios.
+export function DeckTabs({ id, here }: { id: string; here: 'home' | 'learn' | 'exams' | 'interview' | 'stats' }) {
   const tabs = [
     { key: 'home', label: 'Tổng quan', icon: 'home', to: `/d/${id}` },
-    { key: 'topics', label: 'Học', icon: 'book', to: `/d/${id}/topics` },
+    { key: 'learn', label: 'Học', icon: 'book', to: `/d/${id}/topics` },
     { key: 'exams', label: 'Thi thử', icon: 'timer', to: `/d/${id}/exams` },
+    { key: 'interview', label: 'Phỏng vấn', icon: 'chat', to: `/d/${id}/interview` },
     { key: 'stats', label: 'Kết quả', icon: 'chart', to: `/d/${id}/stats` },
   ] as const;
   return (
@@ -84,6 +87,9 @@ const PATHS: Record<string, string> = {
   flag: 'M6 21V4M6 4h11l-2 4 2 4H6',
   wrong: 'M6 6l12 12M18 6L6 18',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  core: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 11.5v1',
+  chat: 'M7 5h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8l-5 4V7a2 2 0 0 1 2-2zM9 9.5h6M9 12.5h4',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   plus: 'M12 5v14M5 12h14',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',

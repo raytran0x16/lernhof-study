@@ -70,6 +70,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const running = useRef(false);
   const again = useRef(false);
   const syncTimer = useRef<{ t: ReturnType<typeof setTimeout>; at: number } | null>(null);
+  const retry = useRef(0); // ms until the next try after a failed sync, doubling up to 5 minutes
 
   const saveMeta = () => writeJson('sync.json', meta.current);
   const saveIndex = (list: Deck[]) => writeJson('index.json', list.map((d) => d.deck.id));
@@ -153,6 +154,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setSync((s) => ({ ...s, busy: true }));
     try {
       const r = await runSync(local, api, meta.current);
+      retry.current = 0;
       setSync({
         busy: false,
         last: meta.current.last,
@@ -174,6 +176,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         error: gone ? (native ? 'Máy chủ đã gỡ điện thoại này. Ghép nối lại để đồng bộ.' : 'Phiên đăng nhập đã hết.') : failText(e),
       }));
       if (!(e instanceof Offline) && !(e instanceof ApiError)) console.error(e);
+      // No network yet (Android says "online" before Wi-Fi is really up) or the server busy: try
+      // again later by itself, so answers given offline reach the server without opening Settings.
+      if (!gone) {
+        retry.current = Math.min(retry.current ? retry.current * 2 : 20_000, 300_000);
+        later.current(retry.current);
+      }
     } finally {
       await saveMeta();
       running.current = false;
@@ -185,6 +193,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [local]);
 
   // A sync in `ms`, unless one is already due sooner.
+  const later = useRef<(ms: number) => void>(() => undefined);
   const schedule = useCallback(
     (ms: number) => {
       if (!linked.current) return;
@@ -195,6 +204,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [syncNow],
   );
+  later.current = schedule;
 
   // --- start ---------------------------------------------------------------------------------
 

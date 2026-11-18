@@ -132,12 +132,15 @@ export function SyncCard() {
             <input
               className="code-input"
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              // Shown in capitals by CSS only: changing the value while Android's keyboard is still
+              // composing drops what was typed (seen on Gboard: only "2C54" of "2C54-C3GG" stayed).
+              onChange={(e) => setCode(e.target.value)}
               placeholder="ABCD-EFGH"
               autoCapitalize="characters"
               autoComplete="off"
+              autoCorrect="off"
               spellCheck={false}
-              maxLength={9}
+              maxLength={12}
             />
           </label>
           {error && (
@@ -145,7 +148,7 @@ export function SyncCard() {
               {error}
             </p>
           )}
-          <button type="submit" className="btn primary block" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>
+          <button type="submit" className="btn primary block" disabled={busy || code.replace(/[^A-Za-z0-9]/g, '').length !== 8}>
             Kết nối
           </button>
         </form>

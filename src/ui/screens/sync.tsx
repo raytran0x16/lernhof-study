@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { LANGS } from '../../deck/schema';
+import { DATE_LOCALE, tr, useI18n } from '../../i18n';
 import { useData } from '../../store/app-data';
 import { api, type DeviceRow, failText, native, SERVER } from '../../sync/api';
 import { Icon } from '../parts';
@@ -8,25 +10,26 @@ import { go } from '../router';
 // Settings (pairing on the phone; pairing codes, devices and sign-out on the web).
 
 export function ago(t: number | null): string {
-  if (!t) return 'chưa đồng bộ';
+  if (!t) return tr('sync.never');
   const s = Math.round((Date.now() - t) / 1000);
-  if (s < 45) return 'vừa xong';
-  if (s < 3600) return `${Math.round(s / 60)} phút trước`;
-  if (s < 86400) return `${Math.round(s / 3600)} giờ trước`;
-  return new Date(t).toLocaleDateString('vi-VN');
+  if (s < 45) return tr('sync.now');
+  if (s < 3600) return tr('sync.min', { n: Math.round(s / 60) });
+  if (s < 86400) return tr('sync.hours', { n: Math.round(s / 3600) });
+  return new Date(t).toLocaleDateString(DATE_LOCALE[document.documentElement.lang as keyof typeof DATE_LOCALE] ?? 'vi-VN');
 }
 
 // A line under the library's title: what the sync is doing, so nobody wonders whether a deck
 // imported on the web has reached the phone.
 export function SyncLine() {
   const { link, sync } = useData();
+  const { t } = useI18n();
   const [, tick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
   }, []);
   if (link !== 'linked') return null;
-  const text = sync.busy ? 'Đang đồng bộ…' : sync.error ? 'Chưa đồng bộ được' : `Đã đồng bộ ${ago(sync.last)}`;
+  const text = sync.busy ? t('sync.busy') : sync.error ? t('sync.failed') : t('sync.ok', { ago: ago(sync.last) });
   return (
     <button type="button" className={`sync-line${sync.error ? ' warn' : ''}`} onClick={() => go('/settings')}>
       <Icon name={sync.error ? 'cloudOff' : 'cloud'} />
@@ -37,14 +40,22 @@ export function SyncLine() {
 
 export function SignInScreen() {
   const data = useData();
+  const { t, lang, setLang } = useI18n();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="screen">
       <main className="content sign-in">
-        <h1 className="brand">Lernhof</h1>
-        <p className="muted">Thư viện bộ đề của bạn. Bộ đề nhập ở đây sẽ tự về điện thoại đã ghép nối, và điện thoại vẫn học được khi không có mạng.</p>
+        <div className="segmented small" role="radiogroup" aria-label={t('lang.label')}>
+          {LANGS.map((l) => (
+            <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => setLang(l)}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <h1 className="brand">{t('app.name')}</h1>
+        <p className="muted">{t('sync.signInIntro')}</p>
         <form
           className="card"
           onSubmit={async (e) => {
@@ -61,7 +72,7 @@ export function SignInScreen() {
           }}
         >
           <label className="field">
-            <span>Mật khẩu</span>
+            <span>{t('sync.password')}</span>
             <input
               type="password"
               autoComplete="current-password"
@@ -78,7 +89,7 @@ export function SignInScreen() {
             </p>
           )}
           <button type="submit" className="btn primary block" disabled={busy || !password.trim()}>
-            Đăng nhập
+            {t('sync.signIn')}
           </button>
         </form>
       </main>
@@ -88,6 +99,7 @@ export function SignInScreen() {
 
 export function SyncCard() {
   const data = useData();
+  const { t } = useI18n();
   const { link, sync } = data;
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -107,7 +119,7 @@ export function SyncCard() {
 
   const status = (
     <p className="muted" role="status">
-      {sync.busy ? 'Đang đồng bộ…' : `Lần cuối: ${ago(sync.last)}.`}
+      {sync.busy ? t('sync.busy') : t('sync.last', { ago: ago(sync.last) })}
       {sync.error && <span className="ko-text block">{sync.error}</span>}
       {sync.note && <span className="block">{sync.note}</span>}
     </p>
@@ -116,10 +128,8 @@ export function SyncCard() {
   if (native && link !== 'linked')
     return (
       <section className="card">
-        <h2>Đồng bộ với web</h2>
-        <p className="muted">
-          Ghép nối một lần để tải bộ đề đã nhập trên web về máy này và lưu tiến độ lên máy chủ. Lấy mã trên web: <b>Cài đặt → Ghép nối điện thoại</b>.
-        </p>
+        <h2>{t('sync.withWeb')}</h2>
+        <p className="muted">{t('sync.withWebBody')}</p>
         {sync.error && <p className="ko-text">{sync.error}</p>}
         <form
           onSubmit={(e) => {
@@ -128,7 +138,7 @@ export function SyncCard() {
           }}
         >
           <label className="field">
-            <span>Mã ghép nối</span>
+            <span>{t('sync.code')}</span>
             <input
               className="code-input"
               value={code}
@@ -149,19 +159,19 @@ export function SyncCard() {
             </p>
           )}
           <button type="submit" className="btn primary block" disabled={busy || code.replace(/[^A-Za-z0-9]/g, '').length !== 8}>
-            Kết nối
+            {t('sync.connect')}
           </button>
         </form>
-        <p className="muted small">Máy chủ: {new URL(SERVER).host}</p>
+        <p className="muted small">{t('sync.server', { host: new URL(SERVER).host })}</p>
       </section>
     );
 
   return (
     <section className="card">
-      <h2>Đồng bộ</h2>
+      <h2>{t('sync.title')}</h2>
       {status}
       <button type="button" className="btn primary block" disabled={sync.busy} onClick={() => void data.syncNow()}>
-        <Icon name="cloud" /> Đồng bộ ngay
+        <Icon name="cloud" /> {t('sync.syncNow')}
       </button>
       {native ? (
         <button
@@ -169,10 +179,10 @@ export function SyncCard() {
           className="btn block"
           disabled={busy}
           onClick={() => {
-            if (confirm('Ngắt kết nối máy này khỏi máy chủ? Bộ đề và tiến độ trên máy vẫn còn.')) void run(data.disconnect);
+            if (confirm(t('sync.disconnectConfirm'))) void run(data.disconnect);
           }}
         >
-          Ngắt kết nối
+          {t('sync.disconnect')}
         </button>
       ) : (
         <WebDevices />
@@ -189,6 +199,7 @@ export function SyncCard() {
 // On the web: make a pairing code for a phone, see and remove devices, sign out.
 function WebDevices() {
   const data = useData();
+  const { t } = useI18n();
   const [devices, setDevices] = useState<DeviceRow[] | null>(null);
   const [pair, setPair] = useState<{ code: string; expiresAt: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -204,24 +215,21 @@ function WebDevices() {
   }, []);
   useEffect(() => {
     if (!pair) return;
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       setNow(Date.now());
       if (Date.now() > pair.expiresAt) setPair(null);
       void load(); // the phone appears in the list once it used the code
     }, 3000);
-    return () => clearInterval(t);
+    return () => clearInterval(timer);
   }, [pair]);
 
   return (
     <>
-      <h3>Ghép nối điện thoại</h3>
+      <h3>{t('sync.pairPhone')}</h3>
       {pair ? (
         <div className="pair-code" role="status">
           <strong>{pair.code}</strong>
-          <span className="muted">
-            Nhập mã này trong app trên điện thoại: Cài đặt → Đồng bộ với web. Hết hạn sau {Math.max(0, Math.ceil((pair.expiresAt - now) / 60000))} phút, dùng
-            được một lần.
-          </span>
+          <span className="muted">{t('sync.pairBody', { n: Math.max(0, Math.ceil((pair.expiresAt - now) / 60000)) })}</span>
         </div>
       ) : (
         <button
@@ -237,12 +245,12 @@ function WebDevices() {
               .catch((e) => setError(failText(e)))
           }
         >
-          Tạo mã ghép nối
+          {t('sync.makeCode')}
         </button>
       )}
-      <h3>Thiết bị đang kết nối</h3>
+      <h3>{t('sync.devices')}</h3>
       {devices === null ? (
-        <p className="muted">Đang tải…</p>
+        <p className="muted">{t('common.loading')}</p>
       ) : (
         <ul className="devices">
           {devices.map((d) => (
@@ -250,7 +258,8 @@ function WebDevices() {
               <span>
                 <strong>{d.name}</strong>
                 <small className="muted">
-                  {d.self ? 'Trình duyệt này · ' : ''}dùng lần cuối {ago(d.seenAt)}
+                  {d.self ? t('sync.thisBrowser') : ''}
+                  {t('sync.lastUsed', { ago: ago(d.seenAt) })}
                 </small>
               </span>
               {!d.self && (
@@ -258,14 +267,14 @@ function WebDevices() {
                   type="button"
                   className="btn small"
                   onClick={() => {
-                    if (confirm(`Gỡ "${d.name}"? Máy đó sẽ ngừng đồng bộ cho đến khi ghép nối lại.`))
+                    if (confirm(t('sync.removeConfirm', { name: d.name })))
                       void api
                         .removeDevice(d.id)
                         .then(load)
                         .catch((e) => setError(failText(e)));
                   }}
                 >
-                  Gỡ
+                  {t('sync.remove')}
                 </button>
               )}
             </li>
@@ -281,11 +290,11 @@ function WebDevices() {
         type="button"
         className="btn block"
         onClick={() => {
-          if (confirm('Đăng xuất? Bản sao thư viện trong trình duyệt này sẽ được xóa; dữ liệu trên máy chủ vẫn còn.'))
+          if (confirm(t('sync.signOutConfirm')))
             void data.signOut().then(() => go('/', { replace: true }));
         }}
       >
-        Đăng xuất
+        {t('sync.signOut')}
       </button>
     </>
   );

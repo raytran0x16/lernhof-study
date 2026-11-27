@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Deck, Scenario } from '../../deck/schema';
 import { MOCK_SIZE, pickMock } from '../../engine/interview';
 import { rateScenario, scenarioStatus, type SStatus } from '../../engine/progress';
+import { tr, useI18n } from '../../i18n';
 import { useData } from '../../store/app-data';
 import { DeckTabs, Empty, Icon, TopBar } from '../parts';
 import { back, go } from '../router';
@@ -11,11 +12,12 @@ import { back, go } from '../router';
 // with the model answer, ticks the points they made and rates themself. No answer is checked by the
 // app and nothing leaves the phone: the verdict is the learner's own, kept per scenario.
 
-const STATUS_TEXT: Record<SStatus, string> = { new: 'Chưa làm', passed: 'Đạt', failed: 'Chưa đạt' };
+const statusText = (s: SStatus) => tr(`iv.status.${s}`);
 type Show = 'all' | 'new' | 'failed';
 
 export function InterviewList({ deck, topic, filter }: { deck: Deck; topic: string | null; filter: string | null }) {
   const data = useData();
+  const { t: tx } = useI18n();
   const id = deck.deck.id;
   const p = data.progress(id);
   const [show, setShow] = useState<Show>(filter === 'new' || filter === 'failed' ? filter : 'all');
@@ -28,36 +30,30 @@ export function InterviewList({ deck, topic, filter }: { deck: Deck; topic: stri
     .filter((g) => g.items.length);
   return (
     <div className="screen with-tabs">
-      <TopBar title="Phỏng vấn" sub={deck.deck.title} backTo={`/d/${id}`} />
+      <TopBar title={tx('iv.title')} sub={deck.deck.title} backTo={`/d/${id}`} />
       <main className="content">
         {!all.length ? (
-          <Empty>
-            Bộ đề này chưa có tình huống phỏng vấn. Trong Claude, gõ <b>@GenDeck update</b> kèm file cũ để thêm tình huống thực tế
-            (schema v2).
-          </Empty>
+          <Empty>{tx('iv.none')}</Empty>
         ) : (
           <>
             <section className="card hero">
-              <h2>Buổi phỏng vấn thử</h2>
-              <p className="muted">
-                {Math.min(MOCK_SIZE, all.length)} tình huống ngẫu nhiên liên tiếp, ưu tiên những tình huống chưa làm và chưa đạt. Trả
-                lời như đang ngồi trước người phỏng vấn, rồi so với đáp án mẫu.
-              </p>
+              <h2>{tx('iv.mock')}</h2>
+              <p className="muted">{tx('iv.mockBody', { n: Math.min(MOCK_SIZE, all.length) })}</p>
               <button type="button" className="btn primary block" onClick={() => go(`/d/${id}/iv/~mock`)}>
-                <Icon name="play" /> Bắt đầu
+                <Icon name="play" /> {tx('iv.start')}
               </button>
               <ul className="legend">
-                <li className="right">{n.passed} đạt</li>
-                <li className="wrong">{n.failed} chưa đạt</li>
-                <li>{all.length - n.passed - n.failed} chưa làm</li>
+                <li className="right">{tx('iv.nPassed', { n: n.passed })}</li>
+                <li className="wrong">{tx('iv.nFailed', { n: n.failed })}</li>
+                <li>{tx('iv.nNew', { n: all.length - n.passed - n.failed })}</li>
               </ul>
             </section>
-            <div className="segmented" role="radiogroup" aria-label="Lọc tình huống">
+            <div className="segmented" role="radiogroup" aria-label={tx('iv.filterAria')}>
               {(
                 [
-                  ['all', 'Tất cả'],
-                  ['new', 'Chưa làm'],
-                  ['failed', 'Chưa đạt'],
+                  ['all', tx('learn.filterAll')],
+                  ['new', tx('iv.status.new')],
+                  ['failed', tx('iv.status.failed')],
                 ] as const
               ).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={show === k} onClick={() => setShow(k)}>
@@ -67,10 +63,10 @@ export function InterviewList({ deck, topic, filter }: { deck: Deck; topic: stri
             </div>
             {topic && (
               <button type="button" className="sync-line" onClick={() => go(`/d/${id}/interview`, { replace: true })}>
-                Đang xem một module · xem mọi module
+                {tx('iv.oneLesson')}
               </button>
             )}
-            {groups.length === 0 && <Empty>Không có tình huống nào ở đây.</Empty>}
+            {groups.length === 0 && <Empty>{tx('iv.empty')}</Empty>}
             {groups.map(({ t, items }) => (
               <section key={t.id} className="scenario-group">
                 <h2 className="section">{t.title}</h2>
@@ -122,6 +118,7 @@ function writeDraft(deck: string, sid: string, text: string) {
 
 export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
   const data = useData();
+  const { t: tx } = useI18n();
   const id = deck.deck.id;
   const mock = sid === '~mock';
   const all = deck.scenarios ?? [];
@@ -135,8 +132,8 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
   if (!ids.length || (!mock && !byId.has(sid)))
     return (
       <div className="screen">
-        <TopBar title="Phỏng vấn" backTo={home} />
-        <Empty>Không có tình huống này.</Empty>
+        <TopBar title={tx('iv.title')} backTo={home} />
+        <Empty>{tx('iv.missing')}</Empty>
       </div>
     );
 
@@ -156,22 +153,22 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
 
   return (
     <div className="screen">
-      <TopBar title={mock ? 'Phỏng vấn thử' : 'Phỏng vấn'} sub={`${index + 1} / ${ids.length} · ${topic?.title ?? ''}`} backTo={home} />
+      <TopBar title={mock ? tx('iv.mockTitle') : tx('iv.title')} sub={`${index + 1} / ${ids.length} · ${topic?.title ?? ''}`} backTo={home} />
       <main className="content">
         <article className="scenario">
           <h2>{x.title}</h2>
           <section className="situation">
-            <span className="label">Bối cảnh</span>
+            <span className="label">{tx('iv.situation')}</span>
             <p>{x.situation}</p>
           </section>
           <blockquote className="ask">
             <span className="label">
-              <Icon name="chat" /> Người phỏng vấn hỏi
+              <Icon name="chat" /> {tx('iv.asks')}
             </span>
             <p>{x.question}</p>
           </blockquote>
           <label className="field">
-            <span>Câu trả lời của bạn</span>
+            <span>{tx('iv.yourAnswer')}</span>
             <textarea
               className="answer-box"
               value={turn.text}
@@ -180,19 +177,19 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
                 writeDraft(id, x.id, e.target.value);
               }}
               readOnly={turn.verdict !== undefined}
-              placeholder="Gõ các ý chính, hoặc trả lời to thành tiếng rồi bấm Xem đáp án mẫu."
+              placeholder={tx('iv.placeholder')}
               rows={6}
             />
           </label>
           {!turn.revealed ? (
             <button type="button" className="btn primary block big-btn" onClick={() => set({ revealed: true })}>
-              <Icon name="eye" /> Xem đáp án mẫu
+              <Icon name="eye" /> {tx('iv.reveal')}
             </button>
           ) : (
             <>
               <section className="card">
-                <h2>Ý cần có</h2>
-                <p className="muted small">Chạm vào những ý bạn đã nêu.</p>
+                <h2>{tx('iv.points')}</h2>
+                <p className="muted small">{tx('iv.tapPoints')}</p>
                 <ul className="checklist">
                   {x.keyPoints.map((k, i) => {
                     const on = turn.ticked.includes(i);
@@ -213,21 +210,23 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
                   })}
                 </ul>
                 <p className={turn.ticked.length >= enough ? 'ok-text' : 'muted'}>
-                  Bạn nêu được {turn.ticked.length}/{x.keyPoints.length} ý{turn.ticked.length >= enough ? ', đủ để đạt.' : ` (cần khoảng ${enough} để đạt).`}
+                  {turn.ticked.length >= enough
+                    ? tx('iv.enough', { a: turn.ticked.length, n: x.keyPoints.length })
+                    : tx('iv.notEnough', { a: turn.ticked.length, n: x.keyPoints.length, need: enough })}
                 </p>
               </section>
               <section className="card">
-                <h2>Đáp án mẫu</h2>
+                <h2>{tx('iv.model')}</h2>
                 <p className="explain">{x.modelAnswer}</p>
                 {x.source?.startsWith('https://') && (
                   <a className="source" href={x.source} target="_blank" rel="noopener noreferrer">
-                    <Icon name="link" /> Nguồn: {new URL(x.source).hostname}
+                    <Icon name="link" /> {tx('common.source', { host: new URL(x.source).hostname })}
                   </a>
                 )}
               </section>
               {x.followUps && x.followUps.length > 0 && (
                 <section className="card">
-                  <h2>Người phỏng vấn có thể hỏi tiếp</h2>
+                  <h2>{tx('iv.followUps')}</h2>
                   <ul className="follow-ups">
                     {x.followUps.map((f, i) => (
                       <li key={i}>{f}</li>
@@ -237,22 +236,22 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
               )}
               {turn.verdict === undefined ? (
                 <section className="card">
-                  <h2>Bạn tự chấm</h2>
+                  <h2>{tx('iv.selfRate')}</h2>
                   <div className="row-btns">
                     <button type="button" className={`btn${turn.ticked.length < enough ? ' danger' : ''}`} onClick={() => rate(false)}>
-                      Chưa đạt
+                      {tx('iv.fail')}
                     </button>
                     <button type="button" className={`btn${turn.ticked.length >= enough ? ' primary' : ''}`} onClick={() => rate(true)}>
-                      <Icon name="check" /> Đạt
+                      <Icon name="check" /> {tx('iv.pass')}
                     </button>
                   </div>
                 </section>
               ) : (
                 <section className={`verdict ${turn.verdict ? 'ok' : 'ko'}`} aria-live="polite">
-                  <strong>{turn.verdict ? 'Đạt' : 'Chưa đạt'}</strong>
-                  <p>{turn.verdict ? 'Đã lưu. Tình huống này sẽ ít xuất hiện hơn trong buổi phỏng vấn thử.' : 'Đã lưu. Tình huống này sẽ được hỏi lại trước trong buổi phỏng vấn thử.'}</p>
+                  <strong>{turn.verdict ? tx('iv.pass') : tx('iv.fail')}</strong>
+                  <p>{turn.verdict ? tx('iv.savedPass') : tx('iv.savedFail')}</p>
                   <button type="button" className="btn small" onClick={() => setTurns((m) => ({ ...m, [x.id]: blank() }))}>
-                    Trả lời lại
+                    {tx('iv.again')}
                   </button>
                 </section>
               )}
@@ -262,14 +261,14 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
       </main>
       <nav className="pager">
         <button type="button" className="btn" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
-          <Icon name="back" /> Trước
+          <Icon name="back" /> {tx('iv.prev')}
         </button>
         <button
           type="button"
           className={`btn ${turn.verdict !== undefined ? 'primary' : ''}`}
           onClick={() => (last && !mock ? back(home) : setIndex((i) => i + 1))}
         >
-          {last ? 'Kết thúc' : turn.verdict !== undefined ? 'Tình huống tiếp' : 'Bỏ qua'} <Icon name="next" />
+          {last ? tx('iv.end') : turn.verdict !== undefined ? tx('iv.next') : tx('iv.skip')} <Icon name="next" />
         </button>
       </nav>
     </div>
@@ -277,20 +276,23 @@ export function ScenarioRun({ deck, sid }: { deck: Deck; sid: string }) {
 }
 
 function MockEnd({ deck, ids, turns }: { deck: Deck; ids: string[]; turns: Record<string, Turn> }) {
+  const { t: tx } = useI18n();
   const id = deck.deck.id;
   const byId = new Map((deck.scenarios ?? []).map((x) => [x.id, x]));
   const rated = ids.filter((x) => turns[x]?.verdict !== undefined);
   const passed = rated.filter((x) => turns[x]?.verdict).length;
   return (
     <div className="screen">
-      <TopBar title="Xong buổi phỏng vấn" sub={deck.deck.title} backTo={`/d/${id}/interview`} />
+      <TopBar title={tx('iv.doneTitle')} sub={deck.deck.title} backTo={`/d/${id}/interview`} />
       <main className="content">
         <section className="card hero center">
           <p className="big">
             {passed}
-            <small>/{ids.length} tình huống đạt</small>
+            <small>
+              /{ids.length} {tx('iv.passedOf')}
+            </small>
           </p>
-          {rated.length < ids.length && <p className="muted">{ids.length - rated.length} tình huống bỏ qua, chưa chấm.</p>}
+          {rated.length < ids.length && <p className="muted">{tx('iv.skippedN', { n: ids.length - rated.length })}</p>}
         </section>
         <ul className="review-list">
           {ids.map((x) => {
@@ -302,7 +304,7 @@ function MockEnd({ deck, ids, turns }: { deck: Deck; ids: string[]; turns: Recor
                     <Icon name={v === undefined ? 'chat' : v ? 'check' : 'wrong'} />
                   </span>
                   <span className="review-text">
-                    <b>{byId.get(x)?.title ?? x}</b> {v === undefined ? 'Bỏ qua' : STATUS_TEXT[v ? 'passed' : 'failed']}
+                    <b>{byId.get(x)?.title ?? x}</b> {v === undefined ? tx('iv.skipped') : statusText(v ? 'passed' : 'failed')}
                   </span>
                 </button>
               </li>
@@ -311,10 +313,10 @@ function MockEnd({ deck, ids, turns }: { deck: Deck; ids: string[]; turns: Recor
         </ul>
         <div className="row-btns">
           <button type="button" className="btn primary" onClick={() => go(`/d/${id}/iv/~mock?n=${Date.now()}`, { replace: true })}>
-            Phỏng vấn lại
+            {tx('iv.retry')}
           </button>
           <button type="button" className="btn" onClick={() => go(`/d/${id}/interview`, { replace: true })}>
-            Xong
+            {tx('common.done')}
           </button>
         </div>
       </main>

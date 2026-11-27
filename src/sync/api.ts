@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { type Key, tr } from '../i18n';
 
 // The server's API as the app sees it. In the phone app every call goes to the server with the
 // phone's own token; on the web the page and the API share one address, and the browser sends
@@ -73,20 +74,10 @@ export const api = {
 export type Remote = Pick<typeof api, 'decks' | 'deck' | 'putDeck' | 'deleteDeck' | 'pushProgress'>;
 
 // What a person reads when a call fails.
+const KNOWN = ['wrong_password', 'too_many', 'bad_code', 'signed_out', 'too_many_codes', 'storage_full', 'too_many_decks', 'not_configured'];
 export function failText(e: unknown): string {
-  if (e instanceof Offline) return 'Không kết nối được máy chủ (đang ngoại tuyến?).';
-  if (e instanceof ApiError) {
-    const known: Record<string, string> = {
-      wrong_password: 'Sai mật khẩu.',
-      too_many: 'Thử sai quá nhiều lần. Đợi 15 phút rồi thử lại.',
-      bad_code: 'Mã ghép nối sai hoặc đã hết hạn. Tạo mã mới trên web.',
-      signed_out: 'Phiên đăng nhập đã hết. Đăng nhập (hoặc ghép nối) lại.',
-      too_many_codes: 'Đã có 5 mã đang chờ. Đợi vài phút rồi tạo mã mới.',
-      storage_full: 'Máy chủ đã đầy (400 MB).',
-      too_many_decks: 'Máy chủ đã có 200 bộ đề.',
-      not_configured: 'Máy chủ chưa được cấu hình.',
-    };
-    return known[e.code] ?? `Máy chủ báo lỗi (${e.status} ${e.code}).`;
-  }
-  return 'Có lỗi không rõ.';
+  if (e instanceof Offline) return tr('err.offline');
+  if (e instanceof ApiError)
+    return KNOWN.includes(e.code) ? tr(`err.${e.code}` as Key) : tr('err.server', { status: e.status, code: e.code });
+  return tr('err.unknown');
 }

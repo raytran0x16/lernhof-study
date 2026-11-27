@@ -49,15 +49,17 @@ const Backup = z.strictObject({
   at: z.number(),
   decks: z.array(Deck).max(200),
   progress: z.record(z.string().max(80), ProgressSchema),
+  projects: z.array(z.string().trim().min(1).max(100)).max(200).optional(), // 1.3
 });
 export type Backup = z.infer<typeof Backup>;
 
-export const makeBackup = (decks: Deck[], progress: Record<string, Progress>): Backup => ({
+export const makeBackup = (decks: Deck[], progress: Record<string, Progress>, projects: string[] = []): Backup => ({
   kind: 'lernhof-backup',
   v: 1,
   at: Date.now(),
   decks,
   progress,
+  ...(projects.length ? { projects } : {}),
 });
 
 export function readBackup(raw: string): { ok: true; backup: Backup } | { ok: false; problems: string[] } {
@@ -65,7 +67,7 @@ export function readBackup(raw: string): { ok: true; backup: Backup } | { ok: fa
   try {
     data = JSON.parse(raw);
   } catch {
-    return { ok: false, problems: ['File sao lưu không phải JSON hợp lệ.'] };
+    return { ok: false, problems: ['File sao lưu không phải JSON hợp lệ / not valid JSON.'] };
   }
   const r = Backup.safeParse(data);
   return r.success ? { ok: true, backup: r.data } : { ok: false, problems: describe(r.error) };

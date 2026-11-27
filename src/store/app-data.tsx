@@ -6,11 +6,13 @@ import { keepProgress, mergeSummary, type MergeSummary } from '../engine/merge';
 import { emptyProgress, type Progress } from '../engine/progress';
 import { api, ApiError, failText, native, Offline, setToken } from '../sync/api';
 import { emptyMeta, freshMeta, type Local, type Meta, runSync } from '../sync/run';
+import { tr } from '../i18n';
 import { ProgressSchema, type Backup } from './backup';
 import { readJson, removeFile, writeJson } from './files';
 
 // The app's whole state, loaded once at start: the decks, each deck's progress and the exam being
-// taken (kept on disk too, so Android closing the app mid-exam loses nothing). Everything works
+// taken (kept on disk too, so Android closing the app mid-exam loses nothing), and since 1.3 the
+// projects the decks are filed in and where each visual lesson was left. Everything works
 // offline; when this device is linked to the server (the web signed in, a phone paired) it syncs
 // in the background: at start, after an import, a while after answers, when the app comes back.
 
@@ -24,8 +26,20 @@ type Data = {
   deck: (id: string) => Deck | undefined;
   progress: (id: string) => Progress;
   setProgress: (id: string, change: (p: Progress) => Progress) => void;
-  importDeck: (deck: Deck) => Promise<MergeSummary | null>;
+  importDeck: (deck: Deck, project?: string | null) => Promise<MergeSummary | null>;
   removeDeck: (id: string) => Promise<void>;
+  // 1.3 (owner, 2026-11-28): "each project is the root folder of a subject; inside, the imported
+  // JSON files". A project is a name: the deck carries it (`deck.project`), so it syncs with the
+  // deck; a project made here before any deck is in it lives on this device only.
+  projects: string[];
+  createProject: (name: string) => Promise<void>;
+  renameProject: (from: string, to: string) => Promise<void>;
+  deleteProject: (name: string) => Promise<void>;
+  moveDeck: (id: string, project: string | null) => Promise<void>;
+  // Where a visual lesson was left, on this device (the lesson counts as read once its last step
+  // was reached, and that syncs as a read mark).
+  lessonStep: (deckId: string, topicId: string) => number;
+  setLessonStep: (deckId: string, topicId: string, step: number) => void;
   exam: ExamSession | null;
   setExam: (s: ExamSession | null) => void;
   restore: (b: Backup) => Promise<void>;
@@ -51,7 +65,13 @@ const progressPath = (id: string) => `progress/${id}.json`;
 const AFTER_ANSWERS = 15_000;
 
 // "Pixel 7" from Android WebView's user agent, so the web's device list says which phone it is.
-const phoneName = () => navigator.userAgent.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/)?.[1]?.trim() || 'Điện thoại Android';
+const phoneName = () => navigator.userAgent.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/)?.[1]?.trim() || tr('sync.phone');
+
+export const projectName = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 100);
+const withProject = (deck: Deck, project: string | null): Deck => {
+  const { project: _old, ...rest } = deck.deck;
+  return { ...deck, deck: project ? { ...rest, project } : rest };
+};
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -60,6 +80,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [exam, setExamState] = useState<ExamSession | null>(null);
   const [link, setLink] = useState<Link>('checking');
   const [sync, setSync] = useState<SyncState>({ busy: false, last: null, error: null, note: null });
+  const [made, setMade] = useState<string[]>([]); // projects made on this device, in order
+  const madeRef = useRef<string[]>([]);
+  const steps = useRef<Record<string, number>>({});
+  const stepsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const latest = useRef(progress);
@@ -159,7 +183,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         busy: false,
         last: meta.current.last,
         error: null,
-        note: r.tooBig.length ? `Lớn hơn 4 MB nên chỉ nằm trên máy này: ${r.tooBig.join(', ')}.` : null,
+        note: r.tooBig.length ? tr('sync.tooBig', { list: r.tooBig.join(', ') }) : null,
       });
     } catch (e) {
       const gone = e instanceof ApiError && e.status === 401;
@@ -173,7 +197,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setSync((s) => ({
         ...s,
         busy: false,
-        error: gone ? (native ? 'Máy chủ đã gỡ điện thoại này. Ghép nối lại để đồng bộ.' : 'Phiên đăng nhập đã hết.') : failText(e),
+        error: gone ? (native ? tr('sync.removed') : tr('sync.expired')) : failText(e),
       }));
       if (!(e instanceof Offline) && !(e instanceof ApiError)) console.error(e);
       // No network yet (Android says "online" before Wi-Fi is really up) or the server busy: try
@@ -231,6 +255,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setDecks(loaded);
       setProgressMap(prog);
       setExamState(await readJson<ExamSession>('exam.json'));
+      madeRef.current = ((await readJson<string[]>('projects.json')) ?? []).map(projectName).filter(Boolean);
+      setMade(madeRef.current);
+      steps.current = (await readJson<Record<string, number>>('steps.json')) ?? {};
       setSync((s) => ({ ...s, last: meta.current.last }));
       setReady(true);
 
@@ -291,9 +318,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [flush, schedule],
   );
 
+  const saveMade = (list: string[]) => {
+    madeRef.current = list;
+    setMade(list);
+    return writeJson('projects.json', list);
+  };
+
   const importDeck = useCallback(
-    async (deck: Deck) => {
+    async (file: Deck, project?: string | null) => {
+      const deck = project === undefined ? file : withProject(file, project);
       const id = deck.deck.id;
+      if (deck.deck.project && !madeRef.current.includes(deck.deck.project)) await saveMade([...madeRef.current, deck.deck.project]);
       const summary = await storeDeck(deck);
       const m = (meta.current.decks[id] ??= freshMeta());
       m.dirty = true;
@@ -317,6 +352,51 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [dropDeck, schedule],
   );
 
+  // Filing a deck in another project changes the deck itself, so it goes up like a new import.
+  const moveDeck = useCallback(
+    async (id: string, project: string | null) => {
+      const deck = decksRef.current.find((d) => d.deck.id === id);
+      if (!deck || (deck.deck.project ?? null) === project) return;
+      await storeDeck(withProject(deck, project));
+      const m = (meta.current.decks[id] ??= freshMeta());
+      m.dirty = true;
+      await saveMeta();
+      schedule(300);
+    },
+    [storeDeck, schedule],
+  );
+
+  const createProject = useCallback(async (name: string) => {
+    const n = projectName(name);
+    if (n && !madeRef.current.includes(n)) await saveMade([...madeRef.current, n]);
+  }, []);
+
+  const renameProject = useCallback(
+    async (from: string, to: string) => {
+      const n = projectName(to);
+      if (!n || n === from) return;
+      await saveMade(madeRef.current.includes(from) ? madeRef.current.map((x) => (x === from ? n : x)) : [...madeRef.current, n]);
+      for (const d of decksRef.current.filter((x) => x.deck.project === from)) await moveDeck(d.deck.id, n);
+    },
+    [moveDeck],
+  );
+
+  // A project goes; its decks stay, unfiled.
+  const deleteProject = useCallback(
+    async (name: string) => {
+      for (const d of decksRef.current.filter((x) => x.deck.project === name)) await moveDeck(d.deck.id, null);
+      await saveMade(madeRef.current.filter((x) => x !== name));
+    },
+    [moveDeck],
+  );
+
+  const lessonStep = useCallback((deckId: string, topicId: string) => steps.current[`${deckId}/${topicId}`] ?? -1, []);
+  const setLessonStep = useCallback((deckId: string, topicId: string, step: number) => {
+    steps.current = { ...steps.current, [`${deckId}/${topicId}`]: step };
+    clearTimeout(stepsTimer.current);
+    stepsTimer.current = setTimeout(() => void writeJson('steps.json', steps.current), 800);
+  }, []);
+
   const setExam = useCallback((s: ExamSession | null) => {
     setExamState(s);
     void (s ? writeJson('exam.json', s) : removeFile('exam.json'));
@@ -335,6 +415,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         meta.current.decks[d.deck.id] = freshMeta();
       }
       decksRef.current = b.decks;
+      await saveMade([...new Set([...(b.projects ?? []), ...b.decks.map((d) => d.deck.project ?? '').filter(Boolean)])]);
       await saveIndex(b.decks);
       await saveMeta();
       setDecks(b.decks);
@@ -350,6 +431,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await removeFile(progressPath(d.deck.id));
     }
     await removeFile('exam.json');
+    await removeFile('steps.json');
+    steps.current = {};
+    await saveMade([]);
     decksRef.current = [];
     latest.current = {};
     meta.current = emptyMeta();
@@ -404,6 +488,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await wipeLocal();
   }, [wipeLocal]);
 
+  // Every project: those made here first, in their order, then any a synced deck names.
+  const projects = useMemo(() => {
+    const out = [...made];
+    for (const d of decks) if (d.deck.project && !out.includes(d.deck.project)) out.push(d.deck.project);
+    return out;
+  }, [made, decks]);
+
   const value = useMemo<Data>(
     () => ({
       ready,
@@ -413,6 +504,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setProgress,
       importDeck,
       removeDeck,
+      projects,
+      createProject,
+      renameProject,
+      deleteProject,
+      moveDeck,
+      lessonStep,
+      setLessonStep,
       exam,
       setExam,
       restore,
@@ -425,7 +523,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
       signIn,
       signOut,
     }),
-    [ready, decks, progress, setProgress, importDeck, removeDeck, exam, setExam, restore, wipe, link, sync, syncNow, connect, disconnect, signIn, signOut],
+    [
+      ready,
+      decks,
+      progress,
+      setProgress,
+      importDeck,
+      removeDeck,
+      projects,
+      createProject,
+      renameProject,
+      deleteProject,
+      moveDeck,
+      lessonStep,
+      setLessonStep,
+      exam,
+      setExam,
+      restore,
+      wipe,
+      link,
+      sync,
+      syncNow,
+      connect,
+      disconnect,
+      signIn,
+      signOut,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

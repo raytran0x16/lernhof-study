@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Deck } from '../../deck/schema';
 import { type Answer, isRight } from '../../engine/answer';
 import { applyFilter, type Filter, inScope, record, toggleMark } from '../../engine/progress';
+import { useI18n } from '../../i18n';
 import { useData } from '../../store/app-data';
 import { Empty, Icon, TopBar } from '../parts';
 import { QuestionView } from '../question';
@@ -13,6 +14,7 @@ import { scopeOf, scopeTitle, study } from './deck';
 // right does not pull it away from under the finger.
 export function Study({ deck, scopeToken, filter, start }: { deck: Deck; scopeToken: string; filter: Filter; start: number }) {
   const data = useData();
+  const { t } = useI18n();
   const id = deck.deck.id;
   const p = data.progress(id);
   const scope = scopeOf(scopeToken);
@@ -29,7 +31,7 @@ export function Study({ deck, scopeToken, filter, start }: { deck: Deck; scopeTo
     return (
       <div className="screen">
         <TopBar title={scopeTitle(deck, scope)} backTo={home} />
-        <Empty>Không còn câu nào ở đây.</Empty>
+        <Empty>{t('study.none')}</Empty>
       </div>
     );
 
@@ -38,22 +40,24 @@ export function Study({ deck, scopeToken, filter, start }: { deck: Deck; scopeTo
     const right = given.filter((q) => isRight(byId.get(q)!, answers[q])).length;
     return (
       <div className="screen">
-        <TopBar title="Xong lượt học" sub={scopeTitle(deck, scope)} backTo={home} />
+        <TopBar title={t('study.doneTitle')} sub={scopeTitle(deck, scope)} backTo={home} />
         <main className="content">
           <section className="card hero center">
             <p className="big">
               {right}
-              <small>/{given.length} câu đúng</small>
+              <small>
+                /{given.length} {t('study.right')}
+              </small>
             </p>
-            <p className="muted">Mỗi câu sai nằm trong mục “Đang sai” cho tới khi bạn trả lời đúng lại.</p>
+            <p className="muted">{t('study.doneHint')}</p>
           </section>
           {given.length > right && (
             <button type="button" className="btn primary block" onClick={() => study(id, { kind: 'wrong' })}>
-              Học lại câu sai
+              {t('study.retryWrong')}
             </button>
           )}
           <button type="button" className="btn block" onClick={() => back(home)}>
-            Xong
+            {t('common.done')}
           </button>
         </main>
       </div>
@@ -70,7 +74,7 @@ export function Study({ deck, scopeToken, filter, start }: { deck: Deck; scopeTo
         sub={`${index + 1} / ${list.length}`}
         backTo={home}
         right={
-          <button type="button" className="icon-btn" aria-label="Danh sách câu" aria-pressed={grid} onClick={() => setGrid((g) => !g)}>
+          <button type="button" className="icon-btn" aria-label={t('study.list')} aria-pressed={grid} onClick={() => setGrid((g) => !g)}>
             <Icon name="grid" />
           </button>
         }
@@ -110,10 +114,10 @@ export function Study({ deck, scopeToken, filter, start }: { deck: Deck; scopeTo
       </main>
       <nav className="pager">
         <button type="button" className="btn" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
-          <Icon name="back" /> Câu trước
+          <Icon name="back" /> {t('study.prev')}
         </button>
         <button type="button" className={`btn ${answered ? 'primary' : ''}`} onClick={() => setIndex((i) => i + 1)}>
-          {index === list.length - 1 ? 'Kết thúc' : answered ? 'Câu tiếp' : 'Bỏ qua'} <Icon name="next" />
+          {index === list.length - 1 ? t('study.finish') : answered ? t('study.next') : t('study.skip')} <Icon name="next" />
         </button>
       </nav>
     </div>

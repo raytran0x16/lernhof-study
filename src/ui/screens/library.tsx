@@ -5,120 +5,91 @@ import { useRef, useState } from 'react';
 import { parseDeck } from '../../deck/parse';
 import type { Deck } from '../../deck/schema';
 import type { MergeSummary } from '../../engine/merge';
-import { countsOf, readCounts } from '../../engine/progress';
+import { LANGS } from '../../deck/schema';
+import { useI18n } from '../../i18n';
 import { makeBackup, readBackup } from '../../store/backup';
-import { useData } from '../../store/app-data';
-import { native } from '../../sync/api';
-import { Bar, Empty, Icon, TopBar } from '../parts';
+import { projectName, useData } from '../../store/app-data';
+import { APP_VERSION } from '../../version';
+import { Icon, TopBar } from '../parts';
 import { go } from '../router';
-import { SyncCard, SyncLine } from './sync';
-
-// Thư viện: every deck imported, the exam left half-way, and the way to add a deck.
-export function Library() {
-  const data = useData();
-  const exam = data.exam;
-  const examDeck = exam && data.deck(exam.deckId);
-  return (
-    <div className="screen">
-      <TopBar
-        title="Lernhof"
-        sub="Thư viện"
-        right={
-          <button type="button" className="icon-btn" aria-label="Cài đặt" onClick={() => go('/settings')}>
-            <Icon name="gear" />
-          </button>
-        }
-      />
-      <main className="content">
-        {/* The phone needs no account (owner, 2026-11-18): it opens on the library, and syncing
-            with the web is only an option in Settings. */}
-        <SyncLine />
-        {examDeck && (
-          <button type="button" className="banner" onClick={() => go('/exam')}>
-            <Icon name="timer" />
-            <span>
-              <strong>Bài thi đang làm dở</strong>
-              <small>{examDeck.deck.title}</small>
-            </span>
-            <span className="banner-go">Tiếp tục</span>
-          </button>
-        )}
-        {data.decks.length === 0 ? (
-          <Empty>
-            Chưa có bộ đề nào. Trong Claude project, gõ <b>@GenDeck</b>, tải file <code>.json</code> về, rồi bấm
-            <b> Thêm bộ đề</b>. App cũng nhận course pack của Lernhof.{native ? ' Muốn bộ đề nhập trên web tự về máy này: Cài đặt → Đồng bộ với web.' : ''}
-          </Empty>
-        ) : (
-          <ul className="deck-list">
-            {data.decks.map((d) => {
-              const c = countsOf(d.questions, data.progress(d.deck.id));
-              const reading = readCounts(d, data.progress(d.deck.id));
-              return (
-                <li key={d.deck.id}>
-                  <button type="button" className="deck-card" onClick={() => go(`/d/${d.deck.id}`)}>
-                    <span className="deck-top">
-                      {d.deck.project && <span className="chip">{d.deck.project}</span>}
-                      <span className="muted">v{d.deck.version}</span>
-                    </span>
-                    <strong className="deck-title">{d.deck.title}</strong>
-                    <Bar c={c} thin />
-                    <span className="deck-meta">
-                      {reading.total > 0 && `${reading.read}/${reading.total} module đã đọc · `}
-                      {c.right}/{c.total} câu đúng
-                      {c.wrong > 0 && <span className="pill ko">{c.wrong} đang sai</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </main>
-      <button type="button" className="fab" onClick={() => go('/import')}>
-        <Icon name="plus" /> Thêm bộ đề
-      </button>
-    </div>
-  );
-}
+import { projectPath } from './home';
+import { SyncCard } from './sync';
 
 type Outcome =
   | { kind: 'problems'; problems: string[] }
-  | { kind: 'added'; deck: Deck; note?: string }
-  | { kind: 'updated'; deck: Deck; summary: MergeSummary; note?: string };
+  | { kind: 'added'; deck: Deck; skipped?: number }
+  | { kind: 'updated'; deck: Deck; summary: MergeSummary; skipped?: number };
 
-// Import a deck from a file (a .json from the Claude app, Drive, Telegram, …) or pasted text.
-export function ImportScreen() {
+// Import a deck from a file (a .json from the Claude app, Drive, Telegram, …) or pasted text, into
+// the project chosen first (owner, 2026-11-28: "adding a deck means choosing its project").
+const NEW = '\u0000new';
+
+export function ImportScreen({ project }: { project?: string | null }) {
   const data = useData();
+  const { t, loc } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // null: from the project screen of the unfiled decks; undefined: from anywhere else.
+  const [target, setTarget] = useState<string>(() => (project === undefined ? (data.projects[0] ?? '') : (project ?? '')));
+  const [fresh, setFresh] = useState('');
+  const into = target === NEW ? projectName(fresh) : target;
 
   const take = async (raw: string) => {
+    if (target === NEW && !into) return setOutcome({ kind: 'problems', problems: [t('project.errEmpty')] });
     setBusy(true);
     try {
       const r = parseDeck(raw);
       if (!r.ok) return setOutcome({ kind: 'problems', problems: r.problems });
       const old = data.deck(r.deck.deck.id);
       if (old && r.deck.deck.version < old.deck.version) {
-        const yes = confirm(`File này là version ${r.deck.deck.version}, cũ hơn bản đang có (${old.deck.version}). Vẫn nhập?`);
-        if (!yes) return setOutcome(null);
+        if (!confirm(t('import.older', { next: r.deck.deck.version, old: old.deck.version }))) return setOutcome(null);
       }
-      const summary = await data.importDeck(r.deck);
-      setOutcome(summary ? { kind: 'updated', deck: r.deck, summary, note: r.note } : { kind: 'added', deck: r.deck, note: r.note });
+      if (target === NEW) await data.createProject(into);
+      const summary = await data.importDeck(r.deck, into || null);
+      const deck = { ...r.deck, deck: { ...r.deck.deck, project: into || undefined } };
+      setOutcome(summary ? { kind: 'updated', deck, summary, skipped: r.skipped } : { kind: 'added', deck, skipped: r.skipped });
+      if (target === NEW) {
+        setTarget(into);
+        setFresh('');
+      }
       setText('');
     } finally {
       setBusy(false);
     }
   };
 
+  const shown = outcome && outcome.kind !== 'problems' ? loc(outcome.deck) : null;
   return (
     <div className="screen">
-      <TopBar title="Thêm bộ đề" backTo="/" />
+      <TopBar title={t('import.title')} backTo={project === undefined ? '/' : projectPath(project)} />
       <main className="content">
         <section className="card">
-          <h2>Từ file</h2>
-          <p className="muted">File .json mà @GenDeck tạo (hoặc course pack của Lernhof). Nhập lại cùng bộ đề thì tiến độ được giữ theo id câu hỏi.</p>
+          <label className="field">
+            <span>
+              <Icon name="folder" /> {t('import.project')}
+            </span>
+            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              {data.projects.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+              <option value="">{t('projects.unassigned')}</option>
+              <option value={NEW}>{t('import.newProject')}</option>
+            </select>
+          </label>
+          {target === NEW && (
+            <label className="field">
+              <span>{t('project.name')}</span>
+              <input autoFocus value={fresh} maxLength={100} placeholder={t('project.placeholder')} onChange={(e) => setFresh(e.target.value)} />
+            </label>
+          )}
+        </section>
+        <section className="card">
+          <h2>{t('import.fromFile')}</h2>
+          <p className="muted">{t('import.fileHint')}</p>
           <input
             ref={input}
             type="file"
@@ -130,28 +101,28 @@ export function ImportScreen() {
             }}
           />
           <button type="button" className="btn primary block" disabled={busy} onClick={() => input.current?.click()}>
-            <Icon name="file" /> Chọn file
+            <Icon name="file" /> {t('import.choose')}
           </button>
         </section>
         <section className="card">
-          <h2>Hoặc dán nội dung</h2>
+          <h2>{t('import.paste')}</h2>
           <textarea
             className="paste"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={'Dán cả khối ```json … ``` từ Claude cũng được'}
+            placeholder={t('import.pastePlaceholder')}
             spellCheck={false}
-            aria-label="Nội dung JSON"
+            aria-label={t('import.pasteAria')}
           />
           <button type="button" className="btn block" disabled={busy || !text.trim()} onClick={() => take(text)}>
-            Nhập nội dung đã dán
+            {t('import.pasteGo')}
           </button>
         </section>
 
         {outcome?.kind === 'problems' && (
           <section className="card problems" role="alert">
-            <h2>Chưa nhập được</h2>
-            <p className="muted">Gửi danh sách này cho Claude (@GenDeck update) để sửa file:</p>
+            <h2>{t('import.failed')}</h2>
+            <p className="muted">{t('import.sendToClaude')}</p>
             <ul>
               {outcome.problems.map((p, i) => (
                 <li key={i}>
@@ -161,24 +132,28 @@ export function ImportScreen() {
             </ul>
           </section>
         )}
-        {(outcome?.kind === 'added' || outcome?.kind === 'updated') && (
+        {shown && (outcome?.kind === 'added' || outcome?.kind === 'updated') && (
           <section className="card success" role="status">
-            <h2>{outcome.kind === 'added' ? 'Đã thêm bộ đề' : 'Đã cập nhật bộ đề'}</h2>
+            <h2>{outcome.kind === 'added' ? t('import.added') : t('import.updated')}</h2>
             <p>
-              <strong>{outcome.deck.deck.title}</strong> · {outcome.deck.topics.length} module
-              {outcome.deck.topics.some((t) => t.lesson) && ` (${outcome.deck.topics.filter((t) => t.lesson).length} có bài đọc)`} ·{' '}
-              {outcome.deck.questions.length} câu hỏi
-              {(outcome.deck.scenarios?.length ?? 0) > 0 && ` · ${outcome.deck.scenarios!.length} tình huống phỏng vấn`}
+              <strong>{shown.deck.title}</strong> · {t('import.lessonsN', { n: shown.topics.length })} · {t('import.questionsN', { n: shown.questions.length })}
+              {(shown.scenarios?.length ?? 0) > 0 && ` · ${t('import.scenariosN', { n: shown.scenarios!.length })}`}
             </p>
             {outcome.kind === 'updated' && (
               <p className="muted">
-                v{outcome.summary.from} → v{outcome.summary.to}: thêm {outcome.summary.added}, sửa {outcome.summary.changed}, bỏ{' '}
-                {outcome.summary.removed} (câu hỏi và tình huống). Tiến độ các phần còn lại được giữ.
+                {t('import.changes', {
+                  from: outcome.summary.from,
+                  to: outcome.summary.to,
+                  added: outcome.summary.added,
+                  changed: outcome.summary.changed,
+                  removed: outcome.summary.removed,
+                })}
               </p>
             )}
-            {outcome.note && <p className="muted">{outcome.note}</p>}
-            <button type="button" className="btn primary block" onClick={() => go(`/d/${outcome.deck.deck.id}`, { replace: true })}>
-              Mở bộ đề
+            <p className="muted">{t('import.into', { name: shown.deck.project ?? t('projects.unassigned') })}</p>
+            {outcome.skipped && <p className="muted">{t('import.skipped', { n: outcome.skipped })}</p>}
+            <button type="button" className="btn primary block" onClick={() => go(`/d/${shown.deck.id}`, { replace: true })}>
+              {t('import.open')}
             </button>
           </section>
         )}
@@ -190,17 +165,18 @@ export function ImportScreen() {
 // Settings: a backup out and back in, and wiping everything.
 export function SettingsScreen() {
   const data = useData();
+  const { t, lang, setLang } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
 
   const exportAll = async () => {
-    const backup = makeBackup(data.decks, Object.fromEntries(data.decks.map((d) => [d.deck.id, data.progress(d.deck.id)])));
+    const backup = makeBackup(data.decks, Object.fromEntries(data.decks.map((d) => [d.deck.id, data.progress(d.deck.id)])), data.projects);
     const name = `lernhof-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const json = JSON.stringify(backup);
     if (Capacitor.isNativePlatform()) {
       const { uri } = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
-      await Share.share({ title: name, files: [uri], dialogTitle: 'Lưu bản sao lưu' }).catch(() => undefined);
+      await Share.share({ title: name, files: [uri], dialogTitle: t('settings.saveDialog') }).catch(() => undefined);
     } else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -208,19 +184,32 @@ export function SettingsScreen() {
       a.click();
       URL.revokeObjectURL(a.href);
     }
-    setMessage(`Đã tạo ${name}.`);
+    setMessage(t('settings.created', { name }));
   };
 
   return (
     <div className="screen">
-      <TopBar title="Cài đặt" backTo="/" />
+      <TopBar title={t('settings.title')} backTo="/" />
       <main className="content">
+        <section className="card">
+          <h2>
+            <Icon name="globe" /> {t('lang.label')}
+          </h2>
+          <div className="segmented" role="radiogroup" aria-label={t('lang.label')}>
+            {LANGS.map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => setLang(l)}>
+                {t(`lang.name.${l}`)}
+              </button>
+            ))}
+          </div>
+          <p className="muted">{t('lang.hint')}</p>
+        </section>
         <SyncCard />
         <section className="card">
-          <h2>Sao lưu</h2>
-          <p className="muted">Một file chứa mọi bộ đề và tiến độ. Lưu nó vào Drive hoặc gửi cho chính mình, để chuyển sang máy khác hoặc cài lại app.</p>
+          <h2>{t('settings.backup')}</h2>
+          <p className="muted">{t('settings.backupHint')}</p>
           <button type="button" className="btn primary block" onClick={exportAll} disabled={!data.decks.length}>
-            Xuất bản sao lưu
+            {t('settings.export')}
           </button>
           <input
             ref={input}
@@ -233,13 +222,13 @@ export function SettingsScreen() {
               const r = readBackup(await f.text());
               if (!r.ok) return setProblems(r.problems);
               setProblems([]);
-              if (!confirm(`Khôi phục ${r.backup.decks.length} bộ đề từ bản sao lưu? Dữ liệu hiện tại sẽ được thay bằng bản này.`)) return;
+              if (!confirm(t('settings.restoreConfirm', { n: r.backup.decks.length }))) return;
               await data.restore(r.backup);
-              setMessage('Đã khôi phục bản sao lưu.');
+              setMessage(t('settings.restored'));
             }}
           />
           <button type="button" className="btn block" onClick={() => input.current?.click()}>
-            Khôi phục từ file
+            {t('settings.restore')}
           </button>
           {message && <p className="ok-text" role="status">{message}</p>}
           {problems.length > 0 && (
@@ -253,14 +242,11 @@ export function SettingsScreen() {
           )}
         </section>
         <section className="card">
-          <h2>Quyền riêng tư</h2>
-          <p className="muted">
-            Bộ đề và tiến độ nằm trong bộ nhớ riêng của app và học được khi không có mạng. Khi đã ghép nối, app chỉ nói chuyện với
-            máy chủ của bạn ({'lernhof-study.vercel.app'}) qua HTTPS: không quảng cáo, không bên thứ ba, không sao lưu lên Google.
-          </p>
+          <h2>{t('settings.privacy')}</h2>
+          <p className="muted">{t('settings.privacyBody', { host: 'lernhof-study.vercel.app' })}</p>
         </section>
         <section className="card">
-          <h2>Xóa dữ liệu</h2>
+          <h2>{t('settings.wipe')}</h2>
           <button
             type="button"
             className="btn danger block"
@@ -269,20 +255,18 @@ export function SettingsScreen() {
               const linked = data.link === 'linked';
               if (
                 confirm(
-                  linked
-                    ? 'Xóa bản sao trên máy này? Máy chủ vẫn giữ bộ đề và tiến độ, lần đồng bộ sau sẽ tải lại.'
-                    : 'Xóa mọi bộ đề và tiến độ trên máy này? Không hoàn tác được.',
+                  linked ? t('settings.wipeLinked') : t('settings.wipeLocal'),
                 )
               ) {
                 await data.wipe();
-                setMessage('Đã xóa toàn bộ dữ liệu.');
+                setMessage(t('settings.wiped'));
               }
             }}
           >
-            <Icon name="trash" /> Xóa toàn bộ
+            <Icon name="trash" /> {t('settings.wipeAll')}
           </button>
         </section>
-        <p className="muted center">Lernhof Study 1.2.0</p>
+        <p className="muted center">{t('settings.version', { v: APP_VERSION })}</p>
       </main>
     </div>
   );

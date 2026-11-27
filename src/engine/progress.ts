@@ -72,13 +72,15 @@ export function setRead(p: Progress, topicId: string, done: boolean, now = Date.
   return { ...p, r: { ...p.r, [topicId]: { done: done ? 1 : 0, at: now } } };
 }
 
-// Something to read: the whole material's core, or a module's lesson (schema v2).
-export const hasReading = (deck: Deck) => Boolean(deck.overview) || deck.topics.some((t) => t.lesson);
+// Something to learn: the whole material's core, a module's reading (schema v2) or a lesson in steps
+// (v3). A lesson in steps counts as read once its last step was reached.
+export const learnable = (t: Deck['topics'][number]) => Boolean(t.lesson || t.visual);
+export const hasReading = (deck: Deck) => Boolean(deck.overview) || deck.topics.some(learnable);
 export const hasCore = (deck: Deck) => hasReading(deck) || deck.questions.some((q) => q.critical);
 
-// Modules read, of those that have something to read.
+// Modules read, of those that have something to learn.
 export function readCounts(deck: Deck, p: Progress) {
-  const withLesson = deck.topics.filter((t) => t.lesson);
+  const withLesson = deck.topics.filter(learnable);
   return { read: withLesson.filter((t) => isRead(p, t.id)).length, total: withLesson.length };
 }
 

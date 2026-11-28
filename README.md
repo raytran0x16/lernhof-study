@@ -28,7 +28,7 @@ The same app runs in two places:
 - **Import** into a chosen project (or a new one): a `.json` file (file picker: Downloads, Drive, …) or
   Claude's pasted ```json block. Re-importing the same `deck.id` keeps progress by id and says what was
   added, changed, removed. A deck can move to another project from its home screen.
-- **Languages** (1.3): Tiếng Việt, English, Deutsch, one setting (sidebar or Settings, kept on the
+- **Languages** (1.3): Tiếng Việt, English, Deutsch, one setting (in Settings, kept on the
   device) for the interface and for the content. A deck carries its translations (`translations` in
   schema v3, written by @GenDeck in an academic register); `src/deck/localize.ts` lays them over the deck
   by id, so answers, exams and progress are the same in every language. A deck without that translation

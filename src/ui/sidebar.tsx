@@ -11,8 +11,8 @@ import { projectPath } from './screens/home';
 
 // The left side (owner, 2026-11-28): projects, each the root folder of one subject; inside, its
 // decks as module folders; inside a deck, its chapters and lessons. Always there on a wide screen,
-// a drawer on a phone (opened by the menu button of any screen). The way back to the projects, the
-// language and the settings sit with it.
+// a drawer on a phone (opened by the menu button of any screen). The way back to the projects and
+// the settings sit with it; the language is chosen in Settings (owner, 2026-11-28).
 
 type Where = { project: string | null | undefined; deck: string | null; topic: string | null };
 
@@ -34,7 +34,7 @@ const pkey = (name: string | null) => `p:${name ?? ''}`;
 
 export function Sidebar({ path }: { path: string }) {
   const data = useData();
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const here = whereIs(path, data.decks);
   const [drawer, setDrawer] = useState(false);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -88,13 +88,6 @@ export function Sidebar({ path }: { path: string }) {
           <button type="button" className="icon-btn only-narrow" aria-label={t('common.close')} onClick={() => setDrawer(false)}>
             <Icon name="wrong" />
           </button>
-        </div>
-        <div className="segmented small side-lang" role="radiogroup" aria-label={t('lang.label')}>
-          {(['vi', 'en', 'de'] as const).map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => setLang(l)}>
-              {l.toUpperCase()}
-            </button>
-          ))}
         </div>
         <nav className="side-tree">
           <button type="button" className={`side-row top${path === '/' ? ' here' : ''}`} onClick={() => go('/')}>

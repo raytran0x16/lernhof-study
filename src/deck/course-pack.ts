@@ -1,7 +1,7 @@
 // A Lernhof course pack (backend/courses/*.course.json: Course → Module → Lesson → Exercise) read
 // as a deck: each lesson becomes a topic, its Markdown theory the topic's reading (1.2), multiple
 // choice a single question, a one-gap fill_blank a text question. Flashcards and code tasks have
-// no answer the app can check, so they are left out and counted in the note. The result still goes
+// no answer the app can check, so they are left out and counted (`skipped`). The result still goes
 // through the deck schema.
 
 type Pack = {
@@ -26,7 +26,7 @@ type Pack = {
 export const looksLikeCoursePack = (d: unknown): d is Pack =>
   typeof d === 'object' && d !== null && Array.isArray((d as Pack).modules) && !('deck' in d);
 
-export function fromCoursePack(pack: Pack): { ok: true; deck: unknown; note?: string } | { ok: false; problems: string[] } {
+export function fromCoursePack(pack: Pack): { ok: true; deck: unknown; skipped?: number } | { ok: false; problems: string[] } {
   const topics: unknown[] = [];
   const questions: unknown[] = [];
   let skipped = 0;
@@ -69,7 +69,7 @@ export function fromCoursePack(pack: Pack): { ok: true; deck: unknown; note?: st
       topics,
       questions,
     },
-    note: skipped ? `Đã bỏ ${skipped} flashcard/code task (app chỉ chấm được câu chọn và câu điền).` : undefined,
+    skipped: skipped || undefined,
   };
 }
 

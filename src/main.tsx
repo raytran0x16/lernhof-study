@@ -2,6 +2,7 @@ import { App as Native } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LangProvider } from './i18n';
 import { DataProvider } from './store/app-data';
 import { App } from './ui/app';
 import { back, canGoBack, currentPath } from './ui/router';
@@ -18,8 +19,10 @@ if (Capacitor.isNativePlatform()) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <DataProvider>
-      <App />
-    </DataProvider>
+    <LangProvider>
+      <DataProvider>
+        <App />
+      </DataProvider>
+    </LangProvider>
   </StrictMode>,
 );

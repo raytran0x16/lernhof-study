@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { Deck } from '../../deck/schema';
 import { countsOf, type Filter, hasCore, readCounts, scenarioStatus, type Scope } from '../../engine/progress';
+import { tr, useI18n } from '../../i18n';
 import { useData } from '../../store/app-data';
-import { Bar, DeckTabs, Empty, Icon, TopBar } from '../parts';
+import { Bar, DeckTabs, Empty, Icon, LangNote, TopBar } from '../parts';
 import { go } from '../router';
 
 // Scopes travel in the address as one word: all, critical, wrong, marked or t~<topic id>.
@@ -16,55 +17,49 @@ export const study = (deckId: string, scope: Scope, filter: Filter = 'all', star
   go(`/d/${deckId}/s/${scopeToken(scope)}/${filter}${start ? `?i=${start}` : ''}`);
 
 export function scopeTitle(deck: Deck, s: Scope) {
-  switch (s.kind) {
-    case 'all':
-      return 'Tất cả câu hỏi';
-    case 'critical':
-      return 'Câu hỏi cốt lõi';
-    case 'wrong':
-      return 'Câu đang sai';
-    case 'marked':
-      return 'Câu đã đánh dấu';
-    case 'topic':
-      return deck.topics.find((t) => t.id === s.topicId)?.title ?? 'Chủ đề';
-  }
+  if (s.kind === 'topic') return deck.topics.find((t) => t.id === s.topicId)?.title ?? tr('scope.topic');
+  return tr(`scope.${s.kind}`);
 }
 
 export function NoDeck() {
+  const { t } = useI18n();
   return (
     <div className="screen">
-      <TopBar title="Không tìm thấy bộ đề" backTo="/" />
-      <Empty>Bộ đề này không còn trên máy.</Empty>
+      <TopBar title={t('deck.notFound')} backTo="/" />
+      <Empty>{t('deck.gone')}</Empty>
     </div>
   );
 }
 
-// Tổng quan: how far the reading, the questions and the interview have come, and the ways in.
-// Reading comes first (owner, 2026-11-18: learning is reading, not drilling like the demo app).
+// Tổng quan: how far the lessons, the questions and the interview have come, and the ways in.
+// Learning comes first (owner, 2026-11-18). Since 1.3 a deck lives in a project, and can move.
 export function DeckHome({ deck }: { deck: Deck }) {
   const data = useData();
+  const { t } = useI18n();
   const id = deck.deck.id;
   const p = data.progress(id);
   const c = countsOf(deck.questions, p);
   const reading = readCounts(deck, p);
   const scenarios = deck.scenarios ?? [];
   const passed = scenarios.filter((x) => scenarioStatus(p.s?.[x.id]) === 'passed').length;
+  const project = deck.deck.project ?? '';
+  const backTo = project ? `/p?n=${encodeURIComponent(project)}` : '/p';
   return (
     <div className="screen with-tabs">
       <TopBar
         title={deck.deck.title}
-        sub={[deck.deck.project, `v${deck.deck.version}`].filter(Boolean).join(' · ')}
-        backTo="/"
+        sub={[project || t('projects.unassigned'), `v${deck.deck.version}`].join(' · ')}
+        backTo={backTo}
         right={
           <button
             type="button"
             className="icon-btn"
-            aria-label="Xóa bộ đề"
+            aria-label={t('deck.delete')}
             onClick={async () => {
-              const where = data.link === 'linked' ? ' trên mọi máy đã đồng bộ' : '';
-              if (confirm(`Xóa "${deck.deck.title}" và toàn bộ tiến độ của nó${where}?`)) {
+              const where = data.link === 'linked' ? t('deck.deleteWhere') : '';
+              if (confirm(t('deck.deleteConfirm', { title: deck.deck.title, where }))) {
                 await data.removeDeck(id);
-                go('/', { replace: true });
+                go(backTo, { replace: true });
               }
             }}
           >
@@ -73,64 +68,88 @@ export function DeckHome({ deck }: { deck: Deck }) {
         }
       />
       <main className="content">
+        <LangNote deck={deck} />
         <section className="card hero">
           {deck.deck.description && <p className="muted">{deck.deck.description}</p>}
           <ul className="progress-rows">
             {reading.total > 0 && (
               <li>
                 <span>
-                  <Icon name="book" /> Đọc
+                  <Icon name="book" /> {t('deck.lessons')}
                 </span>
-                <strong>
-                  {reading.read}/{reading.total} module
-                </strong>
+                <strong>{t('deck.lessonsValue', { read: reading.read, total: reading.total })}</strong>
                 <span className="meter" style={{ '--v': `${(reading.read / reading.total) * 100}%` } as CSSProperties} />
               </li>
             )}
             <li>
               <span>
-                <Icon name="check" /> Câu hỏi
+                <Icon name="check" /> {t('deck.questions')}
               </span>
-              <strong>
-                {c.right}/{c.total} đúng
-              </strong>
+              <strong>{t('deck.questionsValue', { right: c.right, total: c.total })}</strong>
               <Bar c={c} thin />
             </li>
             {scenarios.length > 0 && (
               <li>
                 <span>
-                  <Icon name="chat" /> Phỏng vấn
+                  <Icon name="chat" /> {t('deck.interview')}
                 </span>
-                <strong>
-                  {passed}/{scenarios.length} đạt
-                </strong>
+                <strong>{t('deck.interviewValue', { passed, total: scenarios.length })}</strong>
                 <span className="meter right" style={{ '--v': `${(passed / scenarios.length) * 100}%` } as CSSProperties} />
               </li>
             )}
           </ul>
         </section>
         <div className="tiles">
-          <button type="button" className="tile" onClick={() => go(`/d/${id}/topics`)}>
-            <Icon name="book" /> Đọc tài liệu
+          <button type="button" className="tile primary" onClick={() => go(`/d/${id}/topics`)}>
+            <Icon name="book" /> {t('tile.learn')}
           </button>
           <button type="button" className="tile" disabled={!hasCore(deck)} onClick={() => go(`/d/${id}/core`)}>
-            <Icon name="core" /> Kiến thức cốt lõi
+            <Icon name="core" /> {t('tile.core')}
           </button>
           <button type="button" className="tile" onClick={() => go(`/d/${id}/exams`)}>
-            <Icon name="timer" /> Thi thử
+            <Icon name="timer" /> {t('tile.exams')}
           </button>
           <button type="button" className="tile" onClick={() => go(`/d/${id}/interview`)}>
-            <Icon name="chat" /> Phỏng vấn {scenarios.length > 0 && <span className="badge soft">{scenarios.length}</span>}
+            <Icon name="chat" /> {t('tile.interview')} {scenarios.length > 0 && <span className="badge soft">{scenarios.length}</span>}
           </button>
           <button type="button" className="tile" disabled={!c.wrong} onClick={() => study(id, { kind: 'wrong' })}>
-            <Icon name="wrong" /> Câu đang sai {c.wrong > 0 && <span className="badge">{c.wrong}</span>}
+            <Icon name="wrong" /> {t('tile.wrong')} {c.wrong > 0 && <span className="badge">{c.wrong}</span>}
           </button>
           <button type="button" className="tile" disabled={!c.marked} onClick={() => study(id, { kind: 'marked' })}>
-            <Icon name="flag" /> Đánh dấu {c.marked > 0 && <span className="badge warn">{c.marked}</span>}
+            <Icon name="flag" /> {t('tile.marked')} {c.marked > 0 && <span className="badge warn">{c.marked}</span>}
           </button>
         </div>
+        <MoveDeck id={id} project={project} />
       </main>
       <DeckTabs id={id} here="home" />
     </div>
+  );
+}
+
+// Which project the deck sits in. The project is written into the deck, so it syncs with it.
+function MoveDeck({ id, project }: { id: string; project: string }) {
+  const data = useData();
+  const { t } = useI18n();
+  const names = data.projects.includes(project) || !project ? data.projects : [project, ...data.projects];
+  return (
+    <label className="field inline-field">
+      <span>
+        <Icon name="folder" /> {t('project.move')}
+      </span>
+      <select
+        value={project}
+        onChange={(e) => {
+          const to = e.target.value || null;
+          void data.moveDeck(id, to);
+        }}
+      >
+        <option value="">{t('projects.unassigned')}</option>
+        {names.map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

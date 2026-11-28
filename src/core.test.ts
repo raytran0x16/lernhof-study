@@ -58,7 +58,7 @@ describe('import', () => {
     if (!r.ok) return;
     expect(r.deck.topics.length).toBe(7);
     expect(r.deck.questions.every((q) => q.type === 'single' || q.type === 'text')).toBe(true);
-    expect(r.note).toMatch(/Đã bỏ \d+ flashcard\/code task/);
+    expect(r.skipped).toBeGreaterThan(0);
     // 1.2: each lesson's theory is that module's reading
     expect(r.deck.schemaVersion).toBe(2);
     expect(r.deck.topics.every((t) => t.lesson && t.lesson.keyPoints.length > 0)).toBe(true);

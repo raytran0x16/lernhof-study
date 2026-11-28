@@ -1,14 +1,22 @@
 import type { ReactNode } from 'react';
+import { baseLang } from '../deck/localize';
+import type { Deck } from '../deck/schema';
 import { type Counts, percent } from '../engine/progress';
+import { useI18n } from '../i18n';
 import { back, go } from './router';
 
 // Small pieces every screen uses: the top bar, the progress bar, rings, a tab bar inside a deck.
 
+// The sidebar is a drawer on a narrow screen; any screen's menu button opens it.
+export const DRAWER = 'lernhof:drawer';
+export const openDrawer = () => window.dispatchEvent(new Event(DRAWER));
+
 export function TopBar(props: { title: string; sub?: string; backTo?: string; right?: ReactNode }) {
+  const { t } = useI18n();
   return (
     <header className="topbar">
       {props.backTo !== undefined && (
-        <button type="button" className="icon-btn" aria-label="Quay lại" onClick={() => back(props.backTo!)}>
+        <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => back(props.backTo!)}>
           <Icon name="back" />
         </button>
       )}
@@ -17,14 +25,22 @@ export function TopBar(props: { title: string; sub?: string; backTo?: string; ri
         {props.sub && <p>{props.sub}</p>}
       </div>
       {props.right}
+      <button type="button" className="icon-btn only-narrow" aria-label={t('common.menu')} onClick={openDrawer}>
+        <Icon name="menu" />
+      </button>
     </header>
   );
 }
 
 // Right in green, wrong in red, the rest still to learn.
 export function Bar({ c, thin }: { c: Counts; thin?: boolean }) {
+  const { t } = useI18n();
   return (
-    <div className={`bar${thin ? ' thin' : ''}`} role="img" aria-label={`${c.right} đúng, ${c.wrong} sai, ${c.fresh} chưa học`}>
+    <div
+      className={`bar${thin ? ' thin' : ''}`}
+      role="img"
+      aria-label={`${c.right} ${t('stats.qRight')}, ${c.wrong} ${t('stats.qWrong')}, ${c.fresh} ${t('learn.filterNew').toLowerCase()}`}
+    >
       <span className="right" style={{ width: `${(c.right / (c.total || 1)) * 100}%` }} />
       <span className="wrong" style={{ width: `${(c.wrong / (c.total || 1)) * 100}%` }} />
     </div>
@@ -51,25 +67,26 @@ export const pct = percent;
 // Learning (reading) first, then the two ways of being tested, kept apart (owner, 2026-11-18): the
 // mock exam's questions and the interview's real scenarios.
 export function DeckTabs({ id, here }: { id: string; here: 'home' | 'learn' | 'exams' | 'interview' | 'stats' }) {
+  const { t } = useI18n();
   const tabs = [
-    { key: 'home', label: 'Tổng quan', icon: 'home', to: `/d/${id}` },
-    { key: 'learn', label: 'Học', icon: 'book', to: `/d/${id}/topics` },
-    { key: 'exams', label: 'Thi thử', icon: 'timer', to: `/d/${id}/exams` },
-    { key: 'interview', label: 'Phỏng vấn', icon: 'chat', to: `/d/${id}/interview` },
-    { key: 'stats', label: 'Kết quả', icon: 'chart', to: `/d/${id}/stats` },
+    { key: 'home', label: t('tab.home'), icon: 'home', to: `/d/${id}` },
+    { key: 'learn', label: t('tab.learn'), icon: 'book', to: `/d/${id}/topics` },
+    { key: 'exams', label: t('tab.exams'), icon: 'timer', to: `/d/${id}/exams` },
+    { key: 'interview', label: t('tab.interview'), icon: 'chat', to: `/d/${id}/interview` },
+    { key: 'stats', label: t('tab.stats'), icon: 'chart', to: `/d/${id}/stats` },
   ] as const;
   return (
-    <nav className="tabs" aria-label="Trong bộ đề">
-      {tabs.map((t) => (
+    <nav className="tabs" aria-label={t('tab.aria')}>
+      {tabs.map((x) => (
         <button
-          key={t.key}
+          key={x.key}
           type="button"
           className="tab"
-          aria-current={t.key === here ? 'page' : undefined}
-          onClick={() => t.key !== here && go(t.to, { replace: true })}
+          aria-current={x.key === here ? 'page' : undefined}
+          onClick={() => x.key !== here && go(x.to, { replace: true })}
         >
-          <Icon name={t.icon} />
-          {t.label}
+          <Icon name={x.icon} />
+          {x.label}
         </button>
       ))}
     </nav>
@@ -100,6 +117,14 @@ const PATHS: Record<string, string> = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   shuffle: 'M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3M17 14l3 3-3 3',
   cloud: 'M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18zM12 10v5M9.5 12.5L12 15l2.5-2.5',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+  chevron: 'M9 6l6 6-6 6',
+  replay: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4',
+  pause: 'M8 5v14M16 5v14',
   cloudOff: 'M7 18h10a4 4 0 0 0 1.6-.3M20.8 13.5A4 4 0 0 0 17.5 10a6 6 0 0 0-8.4-4.6M6.3 8.3A6 6 0 0 0 6 11.5 3.3 3.3 0 0 0 7 18M3 3l18 18',
 };
 
@@ -113,4 +138,16 @@ export function Icon({ name }: { name: string }) {
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
+}
+
+// Said once on a deck's pages when the deck has no translation into the app's language.
+export function LangNote({ deck }: { deck: Deck }) {
+  const { t, lang } = useI18n();
+  const shown = baseLang(deck);
+  if (shown === lang) return null;
+  return (
+    <p className="note">
+      <Icon name="globe" /> {t('lang.missing', { lang: t(`lang.in.${lang}`), base: shown ? t(`lang.in.${shown}`) : (deck.deck.language ?? '?') })}
+    </p>
+  );
 }

@@ -1,0 +1,2839 @@
+{
+ "schemaVersion": 3,
+ "deck": {
+  "id": "sap-odata",
+  "title": "OData cho người làm web → SAP",
+  "version": "2026-11-27.1",
+  "language": "vi",
+  "project": "SAP",
+  "description": "Bộ mẫu GenDeck v3: hai bài trực quan về đọc và ghi dữ liệu qua OData, một bài đang lên kế hoạch; có bản dịch tiếng Anh và tiếng Đức."
+ },
+ "overview": {
+  "summary": "OData là cách ứng dụng Fiori nói chuyện với S/4HANA. Phần đọc dạy cách tạo request gọn và đủ; phần ghi dạy ba lớp an toàn: CSRF token, ETag và $batch. Kiến thức REST bạn đã có dùng lại gần như nguyên vẹn, chỉ thêm luật chơi chung.",
+  "keyPoints": [
+   "OData là chuẩn OASIS xây trên HTTP; mỗi entity set có một URL.",
+   "$metadata mô tả kiểu, entity set, function và action của service.",
+   "$select, $filter, $orderby, $top, $skip, $count, $expand điều khiển dữ liệu trả về.",
+   "Client phải đi theo next link khi server trả kết quả từng phần.",
+   "SAP Gateway yêu cầu X-CSRF-Token cho mọi request ghi.",
+   "ETag + If-Match chống ghi đè; lệch phiên bản trả 412.",
+   "Change set trong $batch được áp dụng tất cả hoặc không gì cả."
+  ]
+ },
+ "chapters": [
+  {
+   "id": "odata",
+   "title": "OData: cầu nối web → SAP",
+   "summary": "Từ REST quen thuộc tới cách Fiori đọc và ghi dữ liệu S/4HANA."
+  }
+ ],
+ "topics": [
+  {
+   "id": "odata-read",
+   "chapterId": "odata",
+   "title": "Đọc dữ liệu qua OData",
+   "description": "URL, $metadata, query options, phân trang, $expand.",
+   "lesson": {
+    "summary": "Cách một ứng dụng Fiori đọc dữ liệu gọn và đủ qua OData.",
+    "keyPoints": [
+     "Service document liệt kê entity set; $metadata mô tả model.",
+     "$select chọn thuộc tính, $filter lọc dòng, cả hai chạy ở server.",
+     "Server có thể trả từng phần kèm next link; client phải đi theo.",
+     "$expand lấy dữ liệu liên quan qua navigation property trong một request."
+    ],
+    "terms": [
+     {
+      "term": "Entity set",
+      "meaning": "Tập các entity cùng kiểu, có URL riêng, ví dụ SalesOrders."
+     },
+     {
+      "term": "Navigation property",
+      "meaning": "Quan hệ từ một entity tới entity khác, ví dụ Items của SalesOrder."
+     },
+     {
+      "term": "Server-driven paging",
+      "meaning": "Server chủ động trả một phần kết quả kèm next link."
+     }
+    ],
+    "sources": [
+     "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html",
+     "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html",
+     "https://learn.microsoft.com/odata/concepts/queryoptions-overview"
+    ]
+   },
+   "visual": {
+    "minutes": 12,
+    "level": "beginner",
+    "goals": [
+     {
+      "text": "Đọc hiểu cấu trúc URL OData và $metadata",
+      "step": "s03"
+     },
+     {
+      "text": "Gọt dữ liệu bằng $select và $filter",
+      "step": "s05"
+     },
+     {
+      "text": "Phân trang và xử lý next link",
+      "step": "s07"
+     },
+     {
+      "text": "Tránh N+1 request bằng $expand",
+      "step": "s09"
+     }
+    ],
+    "metrics": [
+     {
+      "id": "proto",
+      "label": "API"
+     },
+     {
+      "id": "payload",
+      "label": "Dữ liệu trả về"
+     },
+     {
+      "id": "trips",
+      "label": "Request / màn hình"
+     }
+    ],
+    "legend": [
+     {
+      "tone": "request",
+      "label": "request"
+     },
+     {
+      "tone": "response",
+      "label": "response"
+     },
+     {
+      "tone": "data",
+      "label": "metadata"
+     },
+     {
+      "tone": "danger",
+      "label": "thừa hoặc lỗi"
+     }
+    ],
+    "entities": [
+     {
+      "id": "ui",
+      "kind": "client",
+      "label": "Fiori app",
+      "sub": "SAPUI5 · trình duyệt",
+      "x": 0,
+      "y": 5
+     },
+     {
+      "id": "gw",
+      "kind": "gateway",
+      "label": "SAP Gateway",
+      "sub": "OData endpoint",
+      "x": 3,
+      "y": 5
+     },
+     {
+      "id": "be",
+      "kind": "server",
+      "label": "S/4HANA",
+      "sub": "logic nghiệp vụ",
+      "x": 6,
+      "y": 5
+     },
+     {
+      "id": "db",
+      "kind": "db",
+      "label": "SAP HANA",
+      "sub": "database",
+      "x": 9,
+      "y": 5
+     },
+     {
+      "id": "md",
+      "kind": "doc",
+      "label": "$metadata",
+      "sub": "mô tả model",
+      "x": 3,
+      "y": 2
+     }
+    ],
+    "links": [
+     {
+      "id": "ui-gw",
+      "from": "ui",
+      "to": "gw"
+     },
+     {
+      "id": "gw-be",
+      "from": "gw",
+      "to": "be"
+     },
+     {
+      "id": "be-db",
+      "from": "be",
+      "to": "db"
+     },
+     {
+      "id": "gw-md",
+      "from": "gw",
+      "to": "md",
+      "style": "dashed"
+     }
+    ],
+    "steps": [
+     {
+      "id": "s01",
+      "short": "Cần dữ liệu",
+      "kind": "problem",
+      "title": "Màn hình cần dữ liệu từ S/4HANA",
+      "body": "Bạn làm một ứng dụng Fiori hiển thị danh sách đơn bán hàng. Dữ liệu nằm trong S/4HANA, lưu ở database SAP HANA.\nTrình duyệt **không** nói chuyện thẳng với database: nó chỉ biết gửi request HTTP. Vậy cần một API HTTP mà cả phía SAP lẫn phía UI cùng hiểu.",
+      "callout": {
+       "tone": "warn",
+       "text": "Nếu mỗi team tự đặt URL và format JSON riêng, UI framework không thể tự sinh bảng, bộ lọc hay phân trang. Mọi thứ phải viết tay cho từng màn hình."
+      },
+      "scene": {
+       "show": [
+        "ui",
+        "be",
+        "db",
+        "be-db"
+       ],
+       "marks": [
+        {
+         "on": "ui",
+         "text": "cần list đơn hàng",
+         "tone": "data"
+        }
+       ]
+      },
+      "metrics": {
+       "proto": {
+        "value": "chưa có",
+        "tone": "bad"
+       },
+       "payload": {
+        "value": "—"
+       },
+       "trips": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s02",
+      "short": "OData",
+      "kind": "solution",
+      "title": "OData: REST có luật chơi chung",
+      "body": "OData (Open Data Protocol) là chuẩn OASIS xây trên HTTP. Mỗi tập dữ liệu (**entity set**) có một URL: đọc bằng `GET`, tạo bằng `POST`, sửa bằng `PATCH`, xoá bằng `DELETE`.\nPhía SAP, lớp **SAP Gateway** nhận request OData rồi chuyển cho logic nghiệp vụ trong S/4HANA.",
+      "changes": [
+       {
+        "op": "add",
+        "text": "SAP Gateway: điểm vào OData"
+       },
+       {
+        "op": "add",
+        "text": "Mỗi entity set có một URL chuẩn"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "labels": {
+        "ui-gw": "HTTP"
+       },
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "GET SalesOrders"
+        }
+       ],
+       "panel": {
+        "title": "Ba phần của một URL OData",
+        "lines": [
+         "https://host/service/   → service root",
+         "SalesOrders   → resource path",
+         "?$top=20   → query options"
+        ],
+        "highlight": 1
+       }
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "—"
+       },
+       "trips": {
+        "value": "1"
+       }
+      }
+     },
+     {
+      "id": "s03",
+      "short": "$metadata",
+      "kind": "concept",
+      "title": "$metadata: bản hợp đồng của service",
+      "body": "Mỗi OData service tự mô tả chính nó. **Service document** (URL gốc) liệt kê các entity set có thể đọc. **Metadata document** (`$metadata`) mô tả các kiểu dữ liệu, entity set, function và action mà service hiểu.\nNhờ vậy client biết trước có trường nào, kiểu gì, quan hệ ra sao mà không cần đọc code backend.",
+      "callout": {
+       "tone": "tip",
+       "text": "Gặp một OData service lạ, hãy mở `$metadata` trước tiên. Đó là tài liệu chính xác nhất về service đó."
+      },
+      "changes": [
+       {
+        "op": "add",
+        "text": "$metadata mô tả kiểu, entity set, function, action"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "md",
+        "gw-md"
+       ],
+       "focus": [
+        "md"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "md"
+         ],
+         "tone": "data",
+         "reply": "response",
+         "label": "GET $metadata"
+        }
+       ],
+       "panel": {
+        "title": "Ví dụ nội dung $metadata",
+        "lines": [
+         "EntityType SalesOrder",
+         "  Key: SalesOrderID",
+         "  Property: GrossAmount (Decimal)",
+         "  NavigationProperty: Items"
+        ]
+       }
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "—"
+       },
+       "trips": {
+        "value": "1"
+       }
+      }
+     },
+     {
+      "id": "s04",
+      "short": "Kéo quá nhiều",
+      "kind": "problem",
+      "title": "GET cả entity set: chậm và phí",
+      "body": "`GET SalesOrders` không kèm điều kiện trả về mọi đơn hàng với mọi trường. Màn hình chỉ cần 4 cột và các đơn đang mở, nhưng mạng (nhất là 4G) phải chở hàng nghìn dòng và hàng chục trường không dùng tới.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "alert": [
+        "ui-gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "danger",
+         "label": "GET SalesOrders"
+        }
+       ],
+       "marks": [
+        {
+         "on": "ui",
+         "text": "5.000 dòng × 60 trường",
+         "tone": "danger"
+        }
+       ]
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "toàn bộ",
+        "tone": "bad"
+       },
+       "trips": {
+        "value": "1"
+       }
+      }
+     },
+     {
+      "id": "s05",
+      "short": "$select, $filter",
+      "kind": "solution",
+      "title": "$select và $filter: chỉ lấy thứ cần",
+      "body": "**System query options** là tham số trên URL điều khiển lượng và thứ tự dữ liệu trả về. `$select` chọn những thuộc tính cần lấy. `$filter` lọc tập dữ liệu theo điều kiện, dùng các toán tử như `eq`, `gt`, `and`.\nServer áp dụng các điều kiện này trước khi trả kết quả, nên response nhỏ lại hẳn.",
+      "changes": [
+       {
+        "op": "change",
+        "text": "Response chỉ còn 4 trường của các đơn đang mở"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "GET + $select + $filter"
+        }
+       ],
+       "panel": {
+        "title": "URL sau khi gọt",
+        "lines": [
+         "GET SalesOrders",
+         "?$select=ID,Customer,Amount,Status",
+         "&$filter=Status eq 'OPEN'"
+        ]
+       }
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "chỉ phần cần",
+        "tone": "good"
+       },
+       "trips": {
+        "value": "1"
+       }
+      }
+     },
+     {
+      "id": "s06",
+      "short": "Phân trang",
+      "kind": "technique",
+      "title": "$orderby, $top, $skip: phân trang phía client",
+      "body": "`$orderby` sắp xếp kết quả. `$top=20` lấy 20 bản ghi đầu, `$skip=20` bỏ qua 20 bản ghi để sang trang kế. Bảng trong UI dùng cặp này để tải dần khi người dùng cuộn.\n`$count` cho biết tổng số bản ghi, để hiện kiểu \"1–20 trên 5.000\".",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "trang 2"
+        }
+       ],
+       "panel": {
+        "title": "Lấy trang 2",
+        "lines": [
+         "$orderby=CreatedAt desc",
+         "$top=20",
+         "$skip=20",
+         "$count=true"
+        ],
+        "highlight": 2
+       }
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "20 dòng / trang",
+        "tone": "good"
+       },
+       "trips": {
+        "value": "1 / trang"
+       }
+      }
+     },
+     {
+      "id": "s07",
+      "short": "Trang của server",
+      "kind": "warning",
+      "title": "Server cũng có thể tự cắt trang",
+      "body": "Dù client không gửi `$top`, service vẫn có thể chỉ trả **một phần** kết quả kèm một **next link** trỏ tới phần tiếp theo. Đó là server-driven paging, và chuẩn OData yêu cầu client phải xử lý đúng next link.\nTrong JSON của OData V4, link này nằm ở `@odata.nextLink`.",
+      "callout": {
+       "tone": "warn",
+       "text": "Code chỉ đọc mảng `value` mà bỏ qua next link sẽ âm thầm mất dữ liệu: báo cáo thiếu dòng mà không ai hay."
+      },
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "focus": [
+        "ui"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "GET SalesOrders"
+        }
+       ],
+       "marks": [
+        {
+         "on": "ui",
+         "text": "@odata.nextLink",
+         "tone": "data"
+        }
+       ]
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "từng phần + link",
+        "tone": "neutral"
+       },
+       "trips": {
+        "value": "1 / trang"
+       }
+      }
+     },
+     {
+      "id": "s08",
+      "short": "N+1",
+      "kind": "problem",
+      "title": "Đơn hàng kèm dòng hàng: N+1 request",
+      "body": "Màn hình chi tiết cần đơn hàng **và** các dòng hàng (items) của nó. Cách ngây thơ: 1 request lấy danh sách đơn, rồi mỗi đơn thêm 1 request lấy items. 20 đơn thành 21 request, mỗi request tốn một vòng mạng.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "alert": [
+        "ui-gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "GET SalesOrders"
+        },
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "danger",
+         "reply": "response",
+         "label": "GET …(1)/Items"
+        },
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "danger",
+         "reply": "response",
+         "label": "GET …(2)/Items"
+        }
+       ],
+       "marks": [
+        {
+         "on": "ui",
+         "text": "21 request",
+         "tone": "danger"
+        }
+       ]
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "chỉ phần cần",
+        "tone": "good"
+       },
+       "trips": {
+        "value": "1 + N",
+        "tone": "bad"
+       }
+      }
+     },
+     {
+      "id": "s09",
+      "short": "$expand",
+      "kind": "solution",
+      "title": "$expand: lấy kèm dữ liệu liên quan",
+      "body": "Trong `$metadata`, quan hệ giữa các entity là **navigation property**, ví dụ `Items` của `SalesOrder`. `$expand=Items` yêu cầu server trả mỗi đơn hàng kèm luôn các dòng hàng trong **một** response.\nBên trong có thể lồng tuỳ chọn, ví dụ `$expand=Items($select=Product,Quantity)`.",
+      "callout": {
+       "tone": "tip",
+       "text": "Đừng expand mọi thứ: mỗi tầng expand làm response nặng thêm. Chỉ expand những gì màn hình thật sự hiển thị."
+      },
+      "changes": [
+       {
+        "op": "change",
+        "text": "21 request còn 1"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "md",
+        "gw-md"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "$expand=Items"
+        }
+       ],
+       "panel": {
+        "title": "Một request, cả cây dữ liệu",
+        "lines": [
+         "GET SalesOrders",
+         "?$select=ID,Customer",
+         "&$expand=Items($select=Product,Quantity)"
+        ],
+        "highlight": 2
+       }
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "chỉ phần cần",
+        "tone": "good"
+       },
+       "trips": {
+        "value": "1",
+        "tone": "good"
+       }
+      }
+     },
+     {
+      "id": "s10",
+      "short": "Tổng kết",
+      "kind": "recap",
+      "title": "Tổng kết: đọc dữ liệu qua OData",
+      "body": "Bạn vừa đi từ \"không có API\" tới một request duy nhất, gọn, phân trang đúng và lấy kèm dữ liệu liên quan.",
+      "points": [
+       "OData là chuẩn OASIS trên HTTP: mỗi entity set có URL, thao tác bằng `GET`, `POST`, `PATCH`, `DELETE`.",
+       "`$metadata` mô tả toàn bộ model: đọc nó đầu tiên khi gặp service lạ.",
+       "`$select` và `$filter` gọt cột và dòng ngay tại server.",
+       "`$orderby`, `$top`, `$skip`, `$count` dùng cho phân trang phía client.",
+       "Luôn đi theo next link: server có thể tự cắt trang.",
+       "`$expand` lấy dữ liệu liên quan trong một request, tránh N+1."
+      ],
+      "next": "Bài tiếp: ghi dữ liệu an toàn với CSRF token, ETag và $batch.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "md",
+        "gw-md"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response"
+        }
+       ]
+      },
+      "metrics": {
+       "proto": {
+        "value": "OData",
+        "tone": "good"
+       },
+       "payload": {
+        "value": "chỉ phần cần",
+        "tone": "good"
+       },
+       "trips": {
+        "value": "1",
+        "tone": "good"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "odata-write",
+   "chapterId": "odata",
+   "title": "Ghi dữ liệu an toàn",
+   "description": "POST/PATCH/DELETE, CSRF token, ETag, $batch.",
+   "lesson": {
+    "summary": "Ba lớp an toàn cho thao tác ghi qua SAP Gateway.",
+    "keyPoints": [
+     "Mọi request ghi tới SAP Gateway cần X-CSRF-Token lấy trước bằng GET với giá trị Fetch.",
+     "ETag trong If-Match không khớp thì server trả 412 và không thay đổi gì.",
+     "Change set trong $batch là một đơn vị thay đổi: tất cả hoặc không gì cả."
+    ],
+    "terms": [
+     {
+      "term": "CSRF token",
+      "meaning": "Token chống giả mạo request, bắt buộc cho request ghi tới SAP Gateway."
+     },
+     {
+      "term": "ETag",
+      "meaning": "Chuỗi đại diện phiên bản hiện tại của một entity."
+     },
+     {
+      "term": "Change set",
+      "meaning": "Nhóm request ghi trong $batch được áp dụng nguyên tử."
+     }
+    ],
+    "sources": [
+     "https://help.sap.com/doc/saphelp_gateway20sp12/2.0/en-US/e6/cae27d5e8d4996add4067280c8714e/content.htm",
+     "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+    ]
+   },
+   "visual": {
+    "minutes": 14,
+    "level": "intermediate",
+    "goals": [
+     {
+      "text": "Biết method nào để tạo, sửa, xoá",
+      "step": "s01"
+     },
+     {
+      "text": "Hiểu vì sao cần CSRF token và cách lấy",
+      "step": "s04"
+     },
+     {
+      "text": "Chống ghi đè bằng ETag và If-Match",
+      "step": "s06"
+     },
+     {
+      "text": "Ghi nguyên tử bằng $batch và change set",
+      "step": "s08"
+     }
+    ],
+    "metrics": [
+     {
+      "id": "token",
+      "label": "CSRF token"
+     },
+     {
+      "id": "lock",
+      "label": "Chống ghi đè"
+     },
+     {
+      "id": "atomic",
+      "label": "Lưu nhiều thay đổi"
+     }
+    ],
+    "legend": [
+     {
+      "tone": "request",
+      "label": "request"
+     },
+     {
+      "tone": "response",
+      "label": "response"
+     },
+     {
+      "tone": "secure",
+      "label": "có token"
+     },
+     {
+      "tone": "danger",
+      "label": "giả mạo hoặc lỗi"
+     }
+    ],
+    "entities": [
+     {
+      "id": "ui",
+      "kind": "client",
+      "label": "Fiori app",
+      "sub": "SAPUI5 · trình duyệt",
+      "x": 0,
+      "y": 5
+     },
+     {
+      "id": "gw",
+      "kind": "gateway",
+      "label": "SAP Gateway",
+      "sub": "OData endpoint",
+      "x": 3,
+      "y": 5
+     },
+     {
+      "id": "be",
+      "kind": "server",
+      "label": "S/4HANA",
+      "sub": "logic nghiệp vụ",
+      "x": 6,
+      "y": 5
+     },
+     {
+      "id": "db",
+      "kind": "db",
+      "label": "SAP HANA",
+      "sub": "database",
+      "x": 9,
+      "y": 5
+     },
+     {
+      "id": "evil",
+      "kind": "attacker",
+      "label": "Trang độc hại",
+      "sub": "tab khác của An",
+      "x": 0,
+      "y": 8
+     },
+     {
+      "id": "ui2",
+      "kind": "client",
+      "label": "Fiori app",
+      "sub": "trình duyệt của Bình",
+      "x": 4,
+      "y": 9
+     }
+    ],
+    "links": [
+     {
+      "id": "ui-gw",
+      "from": "ui",
+      "to": "gw"
+     },
+     {
+      "id": "gw-be",
+      "from": "gw",
+      "to": "be"
+     },
+     {
+      "id": "be-db",
+      "from": "be",
+      "to": "db"
+     },
+     {
+      "id": "evil-ui",
+      "from": "evil",
+      "to": "ui",
+      "style": "dashed"
+     },
+     {
+      "id": "ui2-gw",
+      "from": "ui2",
+      "to": "gw"
+     }
+    ],
+    "steps": [
+     {
+      "id": "s01",
+      "short": "Ghi dữ liệu",
+      "kind": "concept",
+      "title": "Ghi dữ liệu: POST, PATCH, DELETE",
+      "body": "Đọc dùng `GET`; ghi dùng ba method. `POST` lên entity set để **tạo**, thành công trả `201 Created`. `PATCH` lên một entity để **sửa**; chuẩn khuyên chỉ gửi những thuộc tính muốn đổi. `DELETE` để **xoá**.\nỞ SAP, mỗi request ghi đi qua SAP Gateway tới logic nghiệp vụ của S/4HANA trước khi xuống database.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "PATCH SalesOrders(42)"
+        }
+       ],
+       "panel": {
+        "title": "Bốn thao tác",
+        "lines": [
+         "GET     → đọc",
+         "POST    → tạo (201 Created)",
+         "PATCH   → sửa vài thuộc tính",
+         "DELETE  → xoá"
+        ],
+        "highlight": 2
+       }
+      },
+      "metrics": {
+       "token": {
+        "value": "—"
+       },
+       "lock": {
+        "value": "—"
+       },
+       "atomic": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s02",
+      "short": "CSRF",
+      "kind": "problem",
+      "title": "Trang lạ mượn phiên đăng nhập của An",
+      "body": "An đang đăng nhập Fiori; trình duyệt tự gắn cookie phiên vào request gửi tới SAP. Nếu An mở một trang độc hại và trang đó khiến trình duyệt gửi một request **ghi** tới SAP kèm cookie ấy, server không phân biệt được đâu là An thật.\nĐây là tấn công **CSRF** (cross-site request forgery).",
+      "callout": {
+       "tone": "info",
+       "text": "Thuộc tính SameSite của cookie giảm rủi ro này trên trình duyệt mới, nhưng SAP Gateway không dựa vào trình duyệt: nó bắt mọi request ghi phải có CSRF token."
+      },
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "evil",
+        "evil-ui"
+       ],
+       "alert": [
+        "evil",
+        "evil-ui"
+       ],
+       "labels": {
+        "evil-ui": "lừa trình duyệt"
+       },
+       "flows": [
+        {
+         "path": [
+          "evil",
+          "ui",
+          "gw",
+          "be"
+         ],
+         "tone": "danger",
+         "label": "POST giả mạo"
+        }
+       ],
+       "marks": [
+        {
+         "on": "gw",
+         "text": "cookie vẫn hợp lệ",
+         "tone": "danger"
+        }
+       ]
+      },
+      "metrics": {
+       "token": {
+        "value": "không có",
+        "tone": "bad"
+       },
+       "lock": {
+        "value": "—"
+       },
+       "atomic": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s03",
+      "short": "X-CSRF-Token",
+      "kind": "solution",
+      "title": "X-CSRF-Token: xin vé trước khi ghi",
+      "body": "Bước 1: gửi một request **không ghi** (như `GET`) kèm header `X-CSRF-Token: Fetch`. Gateway sinh token và trả về trong header `X-CSRF-Token` của response.\nBước 2: mọi request ghi phải gửi lại token đó trong header cùng tên.\nTrang độc hại không đọc được response của SAP, nên không có token để gửi kèm.",
+      "changes": [
+       {
+        "op": "add",
+        "text": "Header X-CSRF-Token cho mọi request ghi"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "evil",
+        "evil-ui"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw"
+         ],
+         "tone": "data",
+         "reply": "response",
+         "label": "GET + Fetch"
+        },
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "secure",
+         "reply": "response",
+         "label": "PATCH + token"
+        }
+       ],
+       "panel": {
+        "title": "Hai bước",
+        "lines": [
+         "GET …   X-CSRF-Token: Fetch",
+         "← X-CSRF-Token: <token>",
+         "PATCH …   X-CSRF-Token: <token>"
+        ],
+        "highlight": 2
+       }
+      },
+      "metrics": {
+       "token": {
+        "value": "có",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "—"
+       },
+       "atomic": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s04",
+      "short": "403",
+      "kind": "warning",
+      "title": "Thiếu hoặc sai token: 403 Forbidden",
+      "body": "Request ghi không kèm token hợp lệ bị Gateway từ chối với `403 Forbidden`, thông báo kiểu \"CSRF token validation failed\". Khi token không còn hợp lệ (ví dụ phiên đã hết hạn), client phải lấy token mới rồi gửi lại request.\n`$batch` chứa thao tác ghi cũng phải có token.",
+      "callout": {
+       "tone": "warn",
+       "text": "Với OData V2 có cách tắt kiểm tra CSRF cho một service, nhưng với OData V4 trên SAP Gateway thì không tắt được. Đừng thiết kế client dựa vào việc tắt nó."
+      },
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "evil",
+        "evil-ui"
+       ],
+       "alert": [
+        "evil"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "evil",
+          "ui",
+          "gw"
+         ],
+         "tone": "danger",
+         "label": "POST không token"
+        }
+       ],
+       "marks": [
+        {
+         "on": "gw",
+         "text": "403 Forbidden",
+         "tone": "danger"
+        }
+       ]
+      },
+      "metrics": {
+       "token": {
+        "value": "bắt buộc",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "—"
+       },
+       "atomic": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s05",
+      "short": "Ghi đè",
+      "kind": "problem",
+      "title": "Hai người sửa cùng một đơn",
+      "body": "An và Bình cùng mở đơn 42, số lượng đang là 5. An đổi thành 10 và lưu. Bình vẫn nhìn bản cũ, đổi 5 thành 6 rồi lưu. Server nhận cả hai, nên số 10 của An bị ghi đè mà không ai hay. Đây là **lost update**.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "ui2",
+        "ui2-gw"
+       ],
+       "alert": [
+        "db"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "An: qty=10"
+        },
+        {
+         "path": [
+          "ui2",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "danger",
+         "reply": "response",
+         "label": "Bình: qty=6"
+        }
+       ],
+       "marks": [
+        {
+         "on": "db",
+         "text": "qty=6, mất bản của An",
+         "tone": "danger"
+        }
+       ]
+      },
+      "metrics": {
+       "token": {
+        "value": "có",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "không",
+        "tone": "bad"
+       },
+       "atomic": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s06",
+      "short": "ETag",
+      "kind": "solution",
+      "title": "ETag và If-Match: khoá lạc quan",
+      "body": "Khi đọc, server trả kèm **ETag**, chuỗi đại diện cho phiên bản hiện tại của entity. Khi sửa, client gửi lại ETag đó trong header `If-Match`. Nếu entity đã bị người khác đổi, ETag không khớp: server trả `412 Precondition Failed` và **không thay đổi gì**. Bình phải tải lại bản mới rồi mới sửa.\nNếu service bắt buộc request có điều kiện mà client quên `If-Match`, server trả `428 Precondition Required`.",
+      "callout": {
+       "tone": "tip",
+       "text": "Đây là optimistic locking: không khoá trước, chỉ kiểm tra lúc ghi. Rất hợp với web, nơi người dùng mở màn hình rồi để đó hàng giờ."
+      },
+      "changes": [
+       {
+        "op": "add",
+        "text": "If-Match: <ETag> trên mọi PATCH/DELETE"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "ui2",
+        "ui2-gw"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui2",
+          "gw"
+         ],
+         "tone": "request",
+         "reply": "danger",
+         "label": "If-Match: bản cũ"
+        }
+       ],
+       "marks": [
+        {
+         "on": "ui2",
+         "text": "412 Precondition Failed",
+         "tone": "danger"
+        },
+        {
+         "on": "db",
+         "text": "qty=10 giữ nguyên",
+         "tone": "response"
+        }
+       ]
+      },
+      "metrics": {
+       "token": {
+        "value": "có",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "ETag",
+        "tone": "good"
+       },
+       "atomic": {
+        "value": "—"
+       }
+      }
+     },
+     {
+      "id": "s07",
+      "short": "Lưu một nửa",
+      "kind": "problem",
+      "title": "Một nút Lưu, bốn request",
+      "body": "Nút Lưu tạo 1 đơn hàng và 3 dòng hàng. Gửi thành 4 request riêng: nếu request thứ 3 lỗi, database có đơn hàng với 2 dòng, dữ liệu nửa vời. Chưa kể 4 vòng mạng.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "alert": [
+        "db"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "POST đơn"
+        },
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "response",
+         "label": "POST dòng 1, 2"
+        },
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "request",
+         "reply": "danger",
+         "label": "POST dòng 3 lỗi"
+        }
+       ],
+       "marks": [
+        {
+         "on": "db",
+         "text": "đơn 43 thiếu 1 dòng",
+         "tone": "danger"
+        }
+       ]
+      },
+      "metrics": {
+       "token": {
+        "value": "có",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "ETag",
+        "tone": "good"
+       },
+       "atomic": {
+        "value": "rời rạc",
+        "tone": "bad"
+       }
+      }
+     },
+     {
+      "id": "s08",
+      "short": "$batch",
+      "kind": "solution",
+      "title": "$batch và change set: tất cả hoặc không gì cả",
+      "body": "`$batch` gom nhiều request vào **một** HTTP request. Các request ghi đặt chung một **change set**: chuẩn OData coi cả change set là một đơn vị thay đổi, server áp dụng tất cả hoặc không áp dụng gì.\nRequest `$batch` vẫn cần CSRF token như mọi request ghi.",
+      "changes": [
+       {
+        "op": "change",
+        "text": "4 request còn 1, và nguyên tử"
+       }
+      ],
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db"
+       ],
+       "focus": [
+        "gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "secure",
+         "reply": "response",
+         "label": "POST $batch"
+        }
+       ],
+       "panel": {
+        "title": "Bên trong một $batch",
+        "lines": [
+         "POST $batch",
+         "  change set:",
+         "    POST SalesOrders",
+         "    POST …/Items × 3",
+         "→ lưu cả 4, hoặc huỷ cả 4"
+        ],
+        "highlight": 4
+       }
+      },
+      "metrics": {
+       "token": {
+        "value": "có",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "ETag",
+        "tone": "good"
+       },
+       "atomic": {
+        "value": "change set",
+        "tone": "good"
+       }
+      }
+     },
+     {
+      "id": "s09",
+      "short": "Tổng kết",
+      "kind": "recap",
+      "title": "Tổng kết: ghi dữ liệu an toàn",
+      "body": "Ba lớp bảo vệ cho mọi thao tác ghi: đúng người gửi, đúng phiên bản dữ liệu, và đủ cả gói thay đổi.",
+      "points": [
+       "`POST` tạo (`201 Created`), `PATCH` sửa vài thuộc tính, `DELETE` xoá.",
+       "SAP Gateway bắt mọi request ghi kèm `X-CSRF-Token`; lấy token bằng `GET` với `X-CSRF-Token: Fetch`.",
+       "Thiếu hoặc sai token: `403`. Lấy token mới rồi gửi lại.",
+       "ETag + `If-Match` chống ghi đè: lệch phiên bản thì `412`, không thay đổi gì.",
+       "`$batch` với change set: tất cả hoặc không gì cả."
+      ],
+      "next": "Bài tiếp theo (chưa build): RAP, từ CDS view đến OData service.",
+      "scene": {
+       "show": [
+        "ui",
+        "gw",
+        "be",
+        "db",
+        "ui-gw",
+        "gw-be",
+        "be-db",
+        "evil",
+        "evil-ui",
+        "ui2",
+        "ui2-gw"
+       ],
+       "flows": [
+        {
+         "path": [
+          "ui",
+          "gw",
+          "be",
+          "db"
+         ],
+         "tone": "secure",
+         "reply": "response"
+        }
+       ]
+      },
+      "metrics": {
+       "token": {
+        "value": "có",
+        "tone": "good"
+       },
+       "lock": {
+        "value": "ETag",
+        "tone": "good"
+       },
+       "atomic": {
+        "value": "change set",
+        "tone": "good"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rap-service",
+   "chapterId": "odata",
+   "title": "RAP: từ CDS view đến OData service",
+   "description": "Đang lên kế hoạch: sẽ build ở lần @GenDeck tiếp theo."
+  }
+ ],
+ "questions": [
+  {
+   "id": "odata-read-001",
+   "topicId": "odata-read",
+   "type": "single",
+   "critical": true,
+   "prompt": "Màn hình chỉ cần ba trường ID, Customer, Amount của SalesOrders. Query option nào giới hạn các trường được trả về?",
+   "choices": [
+    "$filter",
+    "$select",
+    "$expand",
+    "$top"
+   ],
+   "answer": 1,
+   "explanation": "$select chọn thuộc tính cần trả về. $filter lọc dòng chứ không lọc cột, $expand lấy kèm entity liên quan, $top giới hạn số dòng.",
+   "source": "https://learn.microsoft.com/odata/concepts/queryoptions-overview"
+  },
+  {
+   "id": "odata-read-002",
+   "topicId": "odata-read",
+   "type": "single",
+   "prompt": "Màn hình chi tiết cần 20 đơn hàng kèm dòng hàng của từng đơn, với ít request nhất. Cách nào đúng?",
+   "choices": [
+    "Gọi GET Items riêng cho từng đơn",
+    "Dùng $select=Items",
+    "Dùng $expand=Items",
+    "Dùng $filter=Items"
+   ],
+   "answer": 2,
+   "explanation": "$expand theo navigation property Items trả đơn hàng kèm dòng hàng trong một response. Gọi riêng từng đơn là N+1 request; $select và $filter không lấy kèm entity liên quan.",
+   "source": "https://learn.microsoft.com/odata/concepts/queryoptions-overview"
+  },
+  {
+   "id": "odata-read-003",
+   "topicId": "odata-read",
+   "type": "multi",
+   "critical": true,
+   "prompt": "Những phát biểu nào đúng về metadata document ($metadata)?",
+   "choices": [
+    "Mô tả các kiểu, entity set, function và action của service",
+    "Chứa toàn bộ dữ liệu của các entity",
+    "Là chỗ client đọc để biết có trường nào, kiểu gì",
+    "Chỉ đọc được khi đã có CSRF token"
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "$metadata mô tả model, không chứa dữ liệu nghiệp vụ. Đọc nó là request không ghi nên không cần CSRF token; ngược lại, request đọc là lúc thường dùng để lấy token.",
+   "source": "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+  },
+  {
+   "id": "odata-read-004",
+   "topicId": "odata-read",
+   "type": "single",
+   "critical": true,
+   "prompt": "Response JSON của một service OData V4 có @odata.nextLink. Client nên hiểu thế nào?",
+   "choices": [
+    "Request bị lỗi phân trang",
+    "Client đã gửi $top quá lớn",
+    "Dữ liệu đã bị xoá ở server",
+    "Server mới trả một phần kết quả; gọi link đó để lấy phần tiếp theo"
+   ],
+   "answer": 3,
+   "explanation": "Đây là server-driven paging: server trả một phần kèm next link và chuẩn yêu cầu client xử lý next link. Nó không phải lỗi và không phụ thuộc client có gửi $top hay không.",
+   "source": "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+  },
+  {
+   "id": "odata-read-005",
+   "topicId": "odata-read",
+   "type": "text",
+   "prompt": "Gõ tên query option dùng để bỏ qua N bản ghi đầu (gồm cả dấu $).",
+   "accept": [
+    "$skip"
+   ],
+   "caseSensitive": false,
+   "explanation": "$skip bỏ qua N bản ghi, thường dùng cùng $top để phân trang.",
+   "source": "https://learn.microsoft.com/odata/concepts/queryoptions-overview"
+  },
+  {
+   "id": "odata-write-001",
+   "topicId": "odata-write",
+   "type": "single",
+   "critical": true,
+   "prompt": "Một request PATCH tới SAP Gateway trả 403 với thông báo CSRF token validation failed. Nguyên nhân hợp lý nhất là gì?",
+   "choices": [
+    "Sai cú pháp $filter",
+    "ETag không khớp",
+    "Entity không tồn tại",
+    "Thiếu hoặc sai token trong header X-CSRF-Token"
+   ],
+   "answer": 3,
+   "explanation": "Gateway bắt mọi request ghi kèm CSRF token hợp lệ. ETag lệch trả 412, entity không tồn tại trả 404, lỗi cú pháp $filter trả 400.",
+   "source": "https://help.sap.com/doc/saphelp_gateway20sp12/2.0/en-US/e6/cae27d5e8d4996add4067280c8714e/content.htm"
+  },
+  {
+   "id": "odata-write-002",
+   "topicId": "odata-write",
+   "type": "single",
+   "prompt": "PATCH kèm If-Match trả về 412 Precondition Failed. Điều gì đã xảy ra?",
+   "choices": [
+    "ETag gửi lên không khớp phiên bản hiện tại; không có thay đổi nào được ghi",
+    "Thiếu CSRF token",
+    "Service không hỗ trợ PATCH",
+    "Một phần thay đổi đã được ghi"
+   ],
+   "answer": 0,
+   "explanation": "Theo chuẩn, ETag không khớp thì service trả 412 và phải bảo đảm không có thay đổi nào. Thiếu token là 403; 412 không bao giờ có nghĩa là ghi một phần.",
+   "source": "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+  },
+  {
+   "id": "odata-write-003",
+   "topicId": "odata-write",
+   "type": "single",
+   "critical": true,
+   "prompt": "Một change set trong $batch có 4 request ghi; request thứ 3 lỗi. Theo chuẩn OData, kết quả là gì?",
+   "choices": [
+    "Hai request đầu vẫn được lưu",
+    "Chỉ request lỗi bị bỏ qua",
+    "Không request nào trong change set được áp dụng",
+    "Server tự thử lại request thứ 3"
+   ],
+   "answer": 2,
+   "explanation": "Cả change set là một đơn vị thay đổi: server áp dụng tất cả hoặc không gì cả. Không có ghi một phần, cũng không tự thử lại.",
+   "source": "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+  },
+  {
+   "id": "odata-write-004",
+   "topicId": "odata-write",
+   "type": "text",
+   "prompt": "Khi sửa một entity, client gửi ETag đã nhận trong header nào?",
+   "accept": [
+    "If-Match"
+   ],
+   "caseSensitive": false,
+   "explanation": "If-Match chứa ETag đã đọc trước đó; server chỉ xử lý khi ETag khớp phiên bản hiện tại.",
+   "source": "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "odata-read-s01",
+   "topicId": "odata-read",
+   "title": "Báo cáo thiếu dòng",
+   "situation": "Công ty hư cấu Nordwerk GmbH có một app Fiori tự viết liệt kê đơn hàng mở. Kế toán báo app chỉ hiện 100 đơn, trong khi transaction VA05 cho thấy hơn 4.000. Code gọi GET SalesOrders?$filter=Status eq 'OPEN' rồi đọc mảng value trong response. Không ai cấu hình giới hạn 100 ở client.",
+   "question": "Bạn chẩn đoán nguyên nhân thế nào và sửa ra sao?",
+   "modelAnswer": "Gần như chắc chắn service đang dùng server-driven paging: trả 100 bản ghi đầu kèm next link (@odata.nextLink ở V4), và code bỏ qua link đó. Tôi kiểm tra bằng cách xem response thô trong tab Network hoặc SAP Gateway Client, tìm next link. Cách sửa: hoặc đi theo next link cho đến khi hết, hoặc chủ động phân trang bằng $top/$skip kết hợp $count=true để hiện tổng số. Với danh sách hàng nghìn dòng trên UI, phân trang dần khi cuộn tốt hơn tải hết một lần. Cuối cùng thêm test so sánh $count với số dòng đã tải để lỗi này không lặp lại.",
+   "keyPoints": [
+    "Nhận ra server-driven paging / next link",
+    "Kiểm chứng bằng response thô",
+    "Đi theo next link hoặc phân trang chủ động",
+    "Dùng $count để biết tổng và kiểm tra"
+   ],
+   "followUps": [
+    "Vì sao không nên tải hết 4.000 dòng một lần lên điện thoại?"
+   ],
+   "source": "https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html"
+  },
+  {
+   "id": "odata-write-s01",
+   "topicId": "odata-write",
+   "title": "403 sau giờ nghỉ trưa",
+   "situation": "Người dùng của Nordwerk mở app sửa đơn hàng buổi sáng, để tab đó qua giờ nghỉ trưa. Chiều quay lại bấm Lưu thì nhận lỗi 403 Forbidden. Tải lại trang thì lưu được. App tự viết bằng fetch, lấy CSRF token một lần khi khởi động rồi dùng mãi.",
+   "question": "Giải thích nguyên nhân và đề xuất cách sửa trong client.",
+   "modelAnswer": "Request ghi tới SAP Gateway phải kèm CSRF token hợp lệ. Rất có thể token lấy từ buổi sáng đã không còn hợp lệ sau thời gian dài không hoạt động, nên PATCH bị từ chối 403. Tải lại trang thì app lấy token mới nên chạy. Cách sửa: bọc mọi request ghi trong một hàm, khi gặp 403 do CSRF thì gửi GET với X-CSRF-Token: Fetch để lấy token mới, rồi thử lại request đúng một lần. Không thử lại vô hạn, và không tắt kiểm tra CSRF vì OData V4 cũng không cho tắt.",
+   "keyPoints": [
+    "Token không còn hợp lệ dẫn tới 403",
+    "Lấy token mới bằng GET + Fetch",
+    "Thử lại request đúng một lần",
+    "Không tắt kiểm tra CSRF"
+   ],
+   "followUps": [
+    "Vì sao không thử lại mọi lỗi 403?"
+   ],
+   "source": "https://help.sap.com/doc/saphelp_gateway20sp12/2.0/en-US/e6/cae27d5e8d4996add4067280c8714e/content.htm"
+  }
+ ],
+ "examTemplates": [
+  {
+   "id": "mock-9",
+   "title": "Thi thử 9 câu",
+   "count": 9,
+   "passScore": 7,
+   "minutes": 9,
+   "distribution": {
+    "odata-read": 5,
+    "odata-write": 4
+   },
+   "fixedSets": 5
+  }
+ ],
+ "translations": {
+  "en": {
+   "deck": {
+    "title": "OData for Web Developers Moving to SAP",
+    "description": "GenDeck v3 sample: two visual lessons on reading and writing data via OData and one planned lesson; with English and German translations."
+   },
+   "overview": {
+    "summary": "OData is the protocol through which SAP Fiori applications communicate with SAP S/4HANA. The reading part shows how to formulate requests that are concise yet complete; the writing part covers three safeguards: the CSRF token, ETags and $batch. Existing REST knowledge transfers almost entirely; OData adds a shared set of conventions.",
+    "keyPoints": [
+     "OData is an OASIS standard built on HTTP; every entity set has its own URL.",
+     "$metadata describes the types, entity sets, functions and actions of a service.",
+     "$select, $filter, $orderby, $top, $skip, $count and $expand control the data returned.",
+     "Clients must follow the next link whenever the server returns results in parts.",
+     "SAP Gateway requires an X-CSRF-Token for every modifying request.",
+     "An ETag combined with If-Match prevents lost updates; a version mismatch returns 412.",
+     "A change set within $batch is applied completely or not at all."
+    ]
+   },
+   "chapters": {
+    "odata": {
+     "title": "OData: Bridging Web Development and SAP",
+     "summary": "From familiar REST to the way Fiori reads and writes S/4HANA data."
+    }
+   },
+   "topics": {
+    "odata-read": {
+     "title": "Reading Data via OData",
+     "description": "URLs, $metadata, query options, paging and $expand.",
+     "lesson": {
+      "summary": "How a Fiori application reads data via OData concisely and completely.",
+      "keyPoints": [
+       "The service document lists the entity sets; $metadata describes the model.",
+       "$select chooses properties and $filter restricts rows; both are evaluated on the server.",
+       "The server may return partial results with a next link, which the client must follow.",
+       "$expand retrieves related data through a navigation property within a single request."
+      ],
+      "terms": [
+       {
+        "term": "Entity set",
+        "meaning": "A collection of entities of the same type with its own URL, e.g. SalesOrders."
+       },
+       {
+        "term": "Navigation property",
+        "meaning": "A relationship from one entity to another, e.g. Items of a SalesOrder."
+       },
+       {
+        "term": "Server-driven paging",
+        "meaning": "The server itself returns part of the result together with a next link."
+       }
+      ]
+     },
+     "visual": {
+      "goals": [
+       "Interpret the structure of an OData URL and $metadata",
+       "Reduce the payload with $select and $filter",
+       "Implement paging and handle the next link",
+       "Avoid N+1 requests with $expand"
+      ],
+      "metrics": {
+       "proto": "API",
+       "payload": "Data returned",
+       "trips": "Requests per screen"
+      },
+      "legend": [
+       "request",
+       "response",
+       "metadata",
+       "superfluous or erroneous"
+      ],
+      "entities": {
+       "ui": {
+        "sub": "SAPUI5 · browser"
+       },
+       "be": {
+        "sub": "business logic"
+       },
+       "db": {
+        "sub": "database"
+       },
+       "md": {
+        "sub": "model description"
+       }
+      },
+      "steps": {
+       "s01": {
+        "short": "Data needed",
+        "title": "The screen requires data from S/4HANA",
+        "body": "You are building a Fiori application that displays a list of sales orders. The data resides in S/4HANA and is stored in the SAP HANA database.\nThe browser does **not** communicate with the database directly: it can only send HTTP requests. An HTTP API is therefore required that both the SAP side and the UI side understand.",
+        "callout": "If every team defines its own URLs and JSON format, no UI framework can generate tables, filters or paging automatically. Everything must be written by hand for each screen.",
+        "marks": [
+         "needs the order list"
+        ],
+        "metrics": {
+         "proto": "none"
+        }
+       },
+       "s02": {
+        "short": "OData",
+        "title": "OData: REST with shared conventions",
+        "body": "OData (Open Data Protocol) is an OASIS standard built on HTTP. Every collection of data (**entity set**) has its own URL: it is read with `GET`, created with `POST`, modified with `PATCH` and deleted with `DELETE`.\nOn the SAP side, the **SAP Gateway** layer receives OData requests and passes them on to the business logic in S/4HANA.",
+        "changes": [
+         "SAP Gateway: entry point for OData",
+         "Every entity set has a standard URL"
+        ],
+        "panel": {
+         "title": "The three parts of an OData URL"
+        }
+       },
+       "s03": {
+        "short": "$metadata",
+        "title": "$metadata: the service contract",
+        "body": "Every OData service describes itself. The **service document** (the root URL) lists the entity sets that can be read. The **metadata document** (`$metadata`) describes the data types, entity sets, functions and actions that the service understands.\nThe client therefore knows in advance which fields exist, which types they have and how they relate, without reading any back-end code.",
+        "callout": "When you encounter an unfamiliar OData service, open `$metadata` first. It is the most accurate documentation of that service.",
+        "changes": [
+         "$metadata describes types, entity sets, functions and actions"
+        ],
+        "panel": {
+         "title": "Example content of $metadata"
+        }
+       },
+       "s04": {
+        "short": "Too much data",
+        "title": "GET on the entire entity set: slow and wasteful",
+        "body": "`GET SalesOrders` without conditions returns every sales order with every field. The screen needs only four columns and the open orders, yet the network (particularly a mobile connection) has to transport thousands of rows and dozens of unused fields.",
+        "marks": [
+         "5,000 rows × 60 fields"
+        ],
+        "metrics": {
+         "payload": "everything"
+        }
+       },
+       "s05": {
+        "short": "$select, $filter",
+        "title": "$select and $filter: retrieve only what is needed",
+        "body": "**System query options** are URL parameters that control the amount and order of the data returned. `$select` chooses the properties to be retrieved. `$filter` restricts the collection by a condition, using operators such as `eq`, `gt` and `and`.\nThe server applies these conditions before returning the result, so the response becomes considerably smaller.",
+        "changes": [
+         "The response now contains only four fields of the open orders"
+        ],
+        "panel": {
+         "title": "The reduced URL"
+        },
+        "metrics": {
+         "payload": "only what is needed"
+        }
+       },
+       "s06": {
+        "short": "Paging",
+        "title": "$orderby, $top, $skip: client-side paging",
+        "body": "`$orderby` sorts the result. `$top=20` retrieves the first 20 records, and `$skip=20` skips 20 records to move to the next page. A table in the UI uses this pair to load data incrementally as the user scrolls.\n`$count` returns the total number of records, for example to display \"1–20 of 5,000\".",
+        "flows": [
+         "page 2"
+        ],
+        "panel": {
+         "title": "Retrieving page 2"
+        },
+        "metrics": {
+         "payload": "20 rows per page",
+         "trips": "1 per page"
+        }
+       },
+       "s07": {
+        "short": "Server paging",
+        "title": "The server may also split the result itself",
+        "body": "Even if the client sends no `$top`, the service may return only **part** of the result together with a **next link** pointing to the next part. This is server-driven paging, and the OData standard requires clients to handle next links correctly.\nIn OData V4 JSON, this link appears as `@odata.nextLink`.",
+        "callout": "Code that reads only the `value` array and ignores the next link silently loses data: a report lacks rows without anyone noticing.",
+        "metrics": {
+         "payload": "partial + next link",
+         "trips": "1 per page"
+        }
+       },
+       "s08": {
+        "short": "N+1",
+        "title": "Orders with their items: N+1 requests",
+        "body": "The detail screen needs the sales orders **and** their items. The naive approach sends one request for the list of orders and then one additional request per order for its items. Twenty orders thus require 21 requests, each costing a network round trip.",
+        "marks": [
+         "21 requests"
+        ],
+        "metrics": {
+         "payload": "only what is needed"
+        }
+       },
+       "s09": {
+        "short": "$expand",
+        "title": "$expand: retrieve related data in the same request",
+        "body": "In `$metadata`, a relationship between entities is a **navigation property**, for example `Items` of `SalesOrder`. `$expand=Items` instructs the server to return each sales order together with its items in **one** response.\nOptions can be nested inside it, for example `$expand=Items($select=Product,Quantity)`.",
+        "callout": "Do not expand everything: each level of expansion makes the response heavier. Expand only what the screen actually displays.",
+        "changes": [
+         "21 requests become 1"
+        ],
+        "panel": {
+         "title": "One request, the entire data tree"
+        },
+        "metrics": {
+         "payload": "only what is needed"
+        }
+       },
+       "s10": {
+        "short": "Recap",
+        "title": "Recap: reading data via OData",
+        "body": "You have progressed from \"no API\" to a single, concise request that pages correctly and includes related data.",
+        "points": [
+         "OData is an OASIS standard built on HTTP: each entity set has a URL and is accessed with `GET`, `POST`, `PATCH` and `DELETE`.",
+         "`$metadata` describes the entire model: read it first when encountering an unfamiliar service.",
+         "`$select` and `$filter` reduce columns and rows directly on the server.",
+         "`$orderby`, `$top`, `$skip` and `$count` serve client-side paging.",
+         "Always follow the next link: the server may split the result itself.",
+         "`$expand` retrieves related data in one request and avoids N+1."
+        ],
+        "next": "Next lesson: writing data safely with the CSRF token, ETags and $batch.",
+        "metrics": {
+         "payload": "only what is needed"
+        }
+       }
+      }
+     }
+    },
+    "odata-write": {
+     "title": "Writing Data Safely",
+     "description": "POST/PATCH/DELETE, CSRF token, ETag and $batch.",
+     "lesson": {
+      "summary": "Three safeguards for modifying operations through SAP Gateway.",
+      "keyPoints": [
+       "Every modifying request to SAP Gateway requires an X-CSRF-Token obtained beforehand via GET with the value Fetch.",
+       "If the ETag in If-Match does not match, the server returns 412 and makes no change.",
+       "A change set within $batch is a single unit of change: everything or nothing."
+      ],
+      "terms": [
+       {
+        "term": "CSRF token",
+        "meaning": "A token against request forgery, mandatory for modifying requests to SAP Gateway."
+       },
+       {
+        "term": "ETag",
+        "meaning": "A string that represents the current version of an entity."
+       },
+       {
+        "term": "Change set",
+        "meaning": "A group of modifying requests within $batch that is applied atomically."
+       }
+      ]
+     },
+     "visual": {
+      "goals": [
+       "Know which method creates, updates and deletes",
+       "Understand why a CSRF token is required and how to obtain it",
+       "Prevent lost updates with ETag and If-Match",
+       "Write atomically with $batch and change sets"
+      ],
+      "metrics": {
+       "token": "CSRF token",
+       "lock": "Lost-update protection",
+       "atomic": "Saving several changes"
+      },
+      "legend": [
+       "request",
+       "response",
+       "with token",
+       "forged or erroneous"
+      ],
+      "entities": {
+       "ui": {
+        "sub": "SAPUI5 · browser"
+       },
+       "be": {
+        "sub": "business logic"
+       },
+       "db": {
+        "sub": "database"
+       },
+       "evil": {
+        "label": "Malicious page",
+        "sub": "another tab of An"
+       },
+       "ui2": {
+        "sub": "Bình's browser"
+       }
+      },
+      "steps": {
+       "s01": {
+        "short": "Writing data",
+        "title": "Writing data: POST, PATCH, DELETE",
+        "body": "Reading uses `GET`; writing uses three methods. `POST` to an entity set **creates** an entity and returns `201 Created` on success. `PATCH` to an entity **updates** it; the standard recommends sending only the properties to be changed. `DELETE` **deletes** it.\nIn SAP, every modifying request passes through SAP Gateway to the business logic of S/4HANA before it reaches the database.",
+        "panel": {
+         "title": "Four operations",
+         "lines": [
+          "GET     → read",
+          "POST    → create (201 Created)",
+          "PATCH   → update some properties",
+          "DELETE  → delete"
+         ]
+        }
+       },
+       "s02": {
+        "short": "CSRF",
+        "title": "A foreign page borrows An's login session",
+        "body": "An is logged in to Fiori; the browser automatically attaches the session cookie to requests sent to SAP. If An opens a malicious page and that page causes the browser to send a **modifying** request to SAP with this cookie, the server cannot distinguish it from a genuine request by An.\nThis attack is called **CSRF** (cross-site request forgery).",
+        "callout": "The SameSite cookie attribute reduces this risk in modern browsers, but SAP Gateway does not rely on the browser: it requires a CSRF token for every modifying request.",
+        "labels": {
+         "evil-ui": "tricks the browser"
+        },
+        "flows": [
+         "forged POST"
+        ],
+        "marks": [
+         "cookie still valid"
+        ],
+        "metrics": {
+         "token": "none"
+        }
+       },
+       "s03": {
+        "short": "X-CSRF-Token",
+        "title": "X-CSRF-Token: obtain a ticket before writing",
+        "body": "Step 1: send a **non-modifying** request (such as `GET`) with the header `X-CSRF-Token: Fetch`. The gateway generates a token and returns it in the `X-CSRF-Token` header of the response.\nStep 2: every modifying request must send this token back in the header of the same name.\nThe malicious page cannot read SAP's response and therefore has no token to send.",
+        "changes": [
+         "X-CSRF-Token header on every modifying request"
+        ],
+        "flows": [
+         "GET + Fetch",
+         "PATCH + token"
+        ],
+        "panel": {
+         "title": "Two steps"
+        },
+        "metrics": {
+         "token": "present"
+        }
+       },
+       "s04": {
+        "short": "403",
+        "title": "Missing or invalid token: 403 Forbidden",
+        "body": "A modifying request without a valid token is rejected by the gateway with `403 Forbidden`, with a message such as \"CSRF token validation failed\". Once the token is no longer valid (for instance after the session has expired), the client must obtain a new token and resend the request.\nA `$batch` containing modifying operations also requires a token.",
+        "callout": "For OData V2, CSRF validation can be deactivated for an individual service, but for OData V4 on SAP Gateway it cannot. Clients should not be designed on the assumption that it is deactivated.",
+        "flows": [
+         "POST without token"
+        ],
+        "metrics": {
+         "token": "mandatory"
+        }
+       },
+       "s05": {
+        "short": "Lost update",
+        "title": "Two users edit the same order",
+        "body": "An and Bình both open order 42; its quantity is 5. An changes it to 10 and saves. Bình still sees the old version, changes 5 to 6 and saves. The server accepts both, so An's value of 10 is overwritten without anyone noticing. This is a **lost update**.",
+        "flows": [
+         "An: qty=10",
+         "Bình: qty=6"
+        ],
+        "marks": [
+         "qty=6, An's change lost"
+        ],
+        "metrics": {
+         "token": "present",
+         "lock": "none"
+        }
+       },
+       "s06": {
+        "short": "ETag",
+        "title": "ETag and If-Match: optimistic locking",
+        "body": "When reading, the server also returns an **ETag**, a string that represents the current version of the entity. When updating, the client sends this ETag back in the `If-Match` header. If someone else has changed the entity in the meantime, the ETag no longer matches: the server returns `412 Precondition Failed` and **makes no change**. Bình must reload the current version before editing.\nIf the service requires conditional requests and the client omits `If-Match`, the server returns `428 Precondition Required`.",
+        "callout": "This is optimistic locking: nothing is locked in advance; the check takes place only at write time. It suits the web well, where users open a screen and leave it for hours.",
+        "changes": [
+         "If-Match: <ETag> on every PATCH/DELETE"
+        ],
+        "flows": [
+         "If-Match: old version"
+        ],
+        "marks": [
+         "412 Precondition Failed",
+         "qty=10 preserved"
+        ],
+        "metrics": {
+         "token": "present"
+        }
+       },
+       "s07": {
+        "short": "Partial save",
+        "title": "One Save button, four requests",
+        "body": "The Save button creates one sales order and three items. If these are sent as four separate requests and the third one fails, the database contains an order with only two items: inconsistent data. In addition, four network round trips are required.",
+        "flows": [
+         "POST order",
+         "POST items 1, 2",
+         "POST item 3 fails"
+        ],
+        "marks": [
+         "order 43 lacks an item"
+        ],
+        "metrics": {
+         "token": "present",
+         "atomic": "separate requests"
+        }
+       },
+       "s08": {
+        "short": "$batch",
+        "title": "$batch and change sets: all or nothing",
+        "body": "`$batch` combines several requests into **a single** HTTP request. The modifying requests are placed in a common **change set**: the OData standard treats the entire change set as one unit of change, so the server applies either all of them or none.\nA `$batch` request still requires a CSRF token, like every modifying request.",
+        "changes": [
+         "4 requests become 1, and atomic"
+        ],
+        "panel": {
+         "title": "Inside a $batch",
+         "lines": [
+          "POST $batch",
+          "  change set:",
+          "    POST SalesOrders",
+          "    POST …/Items × 3",
+          "→ commit all 4, or roll back all 4"
+         ]
+        },
+        "metrics": {
+         "token": "present"
+        }
+       },
+       "s09": {
+        "short": "Recap",
+        "title": "Recap: writing data safely",
+        "body": "Three safeguards for every modifying operation: the right sender, the right version of the data and the complete set of changes.",
+        "points": [
+         "`POST` creates (`201 Created`), `PATCH` updates selected properties, `DELETE` deletes.",
+         "SAP Gateway requires `X-CSRF-Token` for every modifying request; the token is obtained via `GET` with `X-CSRF-Token: Fetch`.",
+         "Missing or invalid token: `403`. Obtain a new token and resend the request.",
+         "ETag with `If-Match` prevents lost updates: a version mismatch yields `412` and no change.",
+         "`$batch` with a change set: all or nothing."
+        ],
+        "next": "Next lesson (not yet built): RAP, from CDS views to OData services.",
+        "metrics": {
+         "token": "present"
+        }
+       }
+      }
+     }
+    },
+    "rap-service": {
+     "title": "RAP: From CDS Views to OData Services",
+     "description": "Planned: will be built in the next @GenDeck run."
+    }
+   },
+   "questions": {
+    "odata-read-001": {
+     "prompt": "The screen needs only the three fields ID, Customer and Amount of SalesOrders. Which query option restricts the fields returned?",
+     "explanation": "$select chooses the properties to be returned. $filter restricts rows rather than columns, $expand includes related entities, and $top limits the number of rows."
+    },
+    "odata-read-002": {
+     "prompt": "The detail screen needs 20 sales orders including the items of each order, with as few requests as possible. Which approach is correct?",
+     "choices": [
+      "Send a separate GET Items for each order",
+      "Use $select=Items",
+      "Use $expand=Items",
+      "Use $filter=Items"
+     ],
+     "explanation": "$expand along the navigation property Items returns the orders together with their items in one response. Requesting each order separately results in N+1 requests; $select and $filter do not include related entities."
+    },
+    "odata-read-003": {
+     "prompt": "Which statements about the metadata document ($metadata) are correct?",
+     "choices": [
+      "It describes the types, entity sets, functions and actions of the service",
+      "It contains all data of the entities",
+      "It is what the client reads to learn which fields exist and which types they have",
+      "It can only be read once a CSRF token has been obtained"
+     ],
+     "explanation": "$metadata describes the model and contains no business data. Reading it is a non-modifying request and therefore needs no CSRF token; on the contrary, reading requests are typically used to obtain the token."
+    },
+    "odata-read-004": {
+     "prompt": "The JSON response of an OData V4 service contains @odata.nextLink. How should the client interpret this?",
+     "choices": [
+      "The request failed due to a paging error",
+      "The client sent a $top value that was too large",
+      "The data has been deleted on the server",
+      "The server has returned only part of the result; calling the link retrieves the next part"
+     ],
+     "explanation": "This is server-driven paging: the server returns part of the result together with a next link, and the standard requires clients to process next links. It is not an error and does not depend on whether the client sent $top."
+    },
+    "odata-read-005": {
+     "prompt": "Type the query option used to skip the first N records (including the $ sign).",
+     "explanation": "$skip skips N records and is usually combined with $top for paging."
+    },
+    "odata-write-001": {
+     "prompt": "A PATCH request to SAP Gateway returns 403 with the message CSRF token validation failed. What is the most plausible cause?",
+     "choices": [
+      "Incorrect $filter syntax",
+      "The ETag does not match",
+      "The entity does not exist",
+      "A missing or invalid token in the X-CSRF-Token header"
+     ],
+     "explanation": "The gateway requires a valid CSRF token for every modifying request. A mismatched ETag yields 412, a missing entity 404 and a $filter syntax error 400."
+    },
+    "odata-write-002": {
+     "prompt": "A PATCH with If-Match returns 412 Precondition Failed. What has happened?",
+     "choices": [
+      "The ETag sent does not match the current version; no change has been written",
+      "The CSRF token is missing",
+      "The service does not support PATCH",
+      "Part of the change has been written"
+     ],
+     "explanation": "According to the standard, if the ETag does not match, the service returns 412 and must ensure that no change takes effect. A missing token yields 403; 412 never means a partial write."
+    },
+    "odata-write-003": {
+     "prompt": "A change set within a $batch contains four modifying requests; the third one fails. According to the OData standard, what is the result?",
+     "choices": [
+      "The first two requests are still saved",
+      "Only the failed request is skipped",
+      "None of the requests in the change set is applied",
+      "The server automatically retries the third request"
+     ],
+     "explanation": "The entire change set is one unit of change: the server applies all or nothing. There is neither a partial write nor an automatic retry."
+    },
+    "odata-write-004": {
+     "prompt": "When updating an entity, in which header does the client send the ETag it received?",
+     "explanation": "If-Match contains the ETag read previously; the server processes the request only if it matches the current version."
+    }
+   },
+   "scenarios": {
+    "odata-read-s01": {
+     "title": "A report with missing rows",
+     "situation": "The fictitious company Nordwerk GmbH runs a custom Fiori application that lists open sales orders. Accounting reports that the application shows only 100 orders, whereas transaction VA05 shows more than 4,000. The code calls GET SalesOrders?$filter=Status eq 'OPEN' and reads the value array of the response. Nobody has configured a limit of 100 on the client.",
+     "question": "How do you diagnose the cause, and how do you fix it?",
+     "modelAnswer": "The service is almost certainly using server-driven paging: it returns the first 100 records together with a next link (@odata.nextLink in V4), and the code ignores that link. I would verify this by inspecting the raw response in the Network tab or in the SAP Gateway Client and looking for the next link. The fix is either to follow the next link until no further link is returned, or to page actively with $top/$skip combined with $count=true to display the total. For lists with thousands of rows, loading incrementally while scrolling is preferable to loading everything at once. Finally, I would add a test that compares $count with the number of rows loaded so that this error does not recur.",
+     "keyPoints": [
+      "Recognise server-driven paging and the next link",
+      "Verify with the raw response",
+      "Follow the next link or page actively",
+      "Use $count to know and check the total"
+     ],
+     "followUps": [
+      "Why should 4,000 rows not be loaded onto a phone at once?"
+     ]
+    },
+    "odata-write-s01": {
+     "title": "403 after the lunch break",
+     "situation": "Users at Nordwerk open the application for editing sales orders in the morning and leave the tab open over the lunch break. In the afternoon, clicking Save returns 403 Forbidden. After reloading the page, saving works. The custom application uses fetch, obtains the CSRF token once at start-up and reuses it indefinitely.",
+     "question": "Explain the cause and propose a fix in the client.",
+     "modelAnswer": "Modifying requests to SAP Gateway must carry a valid CSRF token. Most likely, the token obtained in the morning is no longer valid after a long period of inactivity, so the PATCH is rejected with 403. Reloading the page makes the application obtain a new token, which is why it then works. The fix: wrap every modifying request in a function that, upon a CSRF-related 403, sends a GET with X-CSRF-Token: Fetch to obtain a new token and then retries the request exactly once. Do not retry indefinitely, and do not deactivate CSRF validation, which OData V4 does not permit in any case.",
+     "keyPoints": [
+      "An invalid token leads to 403",
+      "Obtain a new token via GET + Fetch",
+      "Retry the request exactly once",
+      "Do not deactivate CSRF validation"
+     ],
+     "followUps": [
+      "Why should not every 403 be retried?"
+     ]
+    }
+   },
+   "examTemplates": {
+    "mock-9": {
+     "title": "Mock examination: 9 questions"
+    }
+   }
+  },
+  "de": {
+   "deck": {
+    "title": "OData für Webentwickler auf dem Weg zu SAP",
+    "description": "GenDeck-v3-Beispiel: zwei visuelle Lektionen zum Lesen und Schreiben von Daten über OData und eine geplante Lektion; mit englischer und deutscher Übersetzung."
+   },
+   "overview": {
+    "summary": "OData ist das Protokoll, über das SAP-Fiori-Anwendungen mit SAP S/4HANA kommunizieren. Der Teil zum Lesen zeigt, wie Anfragen knapp und zugleich vollständig formuliert werden; der Teil zum Schreiben behandelt drei Schutzmechanismen: das CSRF-Token, ETags und $batch. Vorhandenes REST-Wissen lässt sich nahezu vollständig übertragen; OData ergänzt gemeinsame Konventionen.",
+    "keyPoints": [
+     "OData ist ein OASIS-Standard auf Basis von HTTP; jedes Entity Set besitzt eine eigene URL.",
+     "$metadata beschreibt die Typen, Entity Sets, Funktionen und Aktionen eines Service.",
+     "$select, $filter, $orderby, $top, $skip, $count und $expand steuern die zurückgegebenen Daten.",
+     "Liefert der Server Ergebnisse in Teilen, muss der Client dem Next-Link folgen.",
+     "SAP Gateway verlangt für jede ändernde Anfrage ein X-CSRF-Token.",
+     "Ein ETag in Verbindung mit If-Match verhindert verlorene Aktualisierungen; eine abweichende Version führt zu 412.",
+     "Ein Change Set innerhalb von $batch wird vollständig oder gar nicht angewendet."
+    ]
+   },
+   "chapters": {
+    "odata": {
+     "title": "OData: Brücke zwischen Webentwicklung und SAP",
+     "summary": "Vom vertrauten REST zu der Art, wie Fiori Daten in S/4HANA liest und schreibt."
+    }
+   },
+   "topics": {
+    "odata-read": {
+     "title": "Daten über OData lesen",
+     "description": "URLs, $metadata, Abfrageoptionen, Paging und $expand.",
+     "lesson": {
+      "summary": "Wie eine Fiori-Anwendung Daten über OData knapp und vollständig liest.",
+      "keyPoints": [
+       "Das Service-Dokument listet die Entity Sets auf; $metadata beschreibt das Modell.",
+       "$select wählt Eigenschaften aus, $filter schränkt Zeilen ein; beides wird auf dem Server ausgewertet.",
+       "Der Server kann Teilergebnisse mit einem Next-Link liefern, dem der Client folgen muss.",
+       "$expand ruft verknüpfte Daten über eine Navigationseigenschaft in einer einzigen Anfrage ab."
+      ],
+      "terms": [
+       {
+        "term": "Entity Set",
+        "meaning": "Menge von Entitäten desselben Typs mit eigener URL, z. B. SalesOrders."
+       },
+       {
+        "term": "Navigationseigenschaft (Navigation Property)",
+        "meaning": "Beziehung von einer Entität zu einer anderen, z. B. Items eines SalesOrder."
+       },
+       {
+        "term": "Serverseitiges Paging (Server-Driven Paging)",
+        "meaning": "Der Server liefert selbst einen Teil des Ergebnisses zusammen mit einem Next-Link."
+       }
+      ]
+     },
+     "visual": {
+      "goals": [
+       "Aufbau einer OData-URL und $metadata verstehen",
+       "Datenmenge mit $select und $filter reduzieren",
+       "Paging umsetzen und den Next-Link verarbeiten",
+       "N+1-Anfragen mit $expand vermeiden"
+      ],
+      "metrics": {
+       "proto": "API",
+       "payload": "Zurückgegebene Daten",
+       "trips": "Anfragen pro Bildschirm"
+      },
+      "legend": [
+       "Anfrage",
+       "Antwort",
+       "Metadaten",
+       "überflüssig oder fehlerhaft"
+      ],
+      "entities": {
+       "ui": {
+        "sub": "SAPUI5 · Browser"
+       },
+       "gw": {
+        "sub": "OData-Endpunkt"
+       },
+       "be": {
+        "sub": "Geschäftslogik"
+       },
+       "db": {
+        "sub": "Datenbank"
+       },
+       "md": {
+        "sub": "Modellbeschreibung"
+       }
+      },
+      "steps": {
+       "s01": {
+        "short": "Daten benötigt",
+        "title": "Der Bildschirm benötigt Daten aus S/4HANA",
+        "body": "Sie entwickeln eine Fiori-Anwendung, die eine Liste von Kundenaufträgen anzeigt. Die Daten liegen in S/4HANA und werden in der Datenbank SAP HANA gespeichert.\nDer Browser kommuniziert **nicht** direkt mit der Datenbank: Er kann lediglich HTTP-Anfragen senden. Erforderlich ist daher eine HTTP-API, die sowohl die SAP-Seite als auch die UI-Seite verstehen.",
+        "callout": "Definiert jedes Team eigene URLs und ein eigenes JSON-Format, kann kein UI-Framework Tabellen, Filter oder Paging automatisch erzeugen. Alles muss für jeden Bildschirm von Hand geschrieben werden.",
+        "marks": [
+         "benötigt die Auftragsliste"
+        ],
+        "metrics": {
+         "proto": "keine"
+        }
+       },
+       "s02": {
+        "short": "OData",
+        "title": "OData: REST mit gemeinsamen Konventionen",
+        "body": "OData (Open Data Protocol) ist ein OASIS-Standard auf Basis von HTTP. Jede Datensammlung (**Entity Set**) besitzt eine eigene URL: Gelesen wird mit `GET`, angelegt mit `POST`, geändert mit `PATCH` und gelöscht mit `DELETE`.\nAuf SAP-Seite nimmt die Schicht **SAP Gateway** OData-Anfragen entgegen und leitet sie an die Geschäftslogik in S/4HANA weiter.",
+        "changes": [
+         "SAP Gateway: Einstiegspunkt für OData",
+         "Jedes Entity Set erhält eine standardisierte URL"
+        ],
+        "panel": {
+         "title": "Die drei Teile einer OData-URL",
+         "lines": [
+          "https://host/service/   → Service-Root",
+          "SalesOrders   → Ressourcenpfad",
+          "?$top=20   → Abfrageoptionen"
+         ]
+        }
+       },
+       "s03": {
+        "short": "$metadata",
+        "title": "$metadata: der Vertrag des Service",
+        "body": "Jeder OData-Service beschreibt sich selbst. Das **Service-Dokument** (die Root-URL) listet die lesbaren Entity Sets auf. Das **Metadaten-Dokument** (`$metadata`) beschreibt die Datentypen, Entity Sets, Funktionen und Aktionen, die der Service versteht.\nDadurch weiß der Client im Voraus, welche Felder existieren, welche Typen sie haben und wie sie zusammenhängen, ohne Backend-Code lesen zu müssen.",
+        "callout": "Bei einem unbekannten OData-Service sollte zuerst `$metadata` geöffnet werden. Es ist die genaueste Dokumentation dieses Service.",
+        "changes": [
+         "$metadata beschreibt Typen, Entity Sets, Funktionen und Aktionen"
+        ],
+        "panel": {
+         "title": "Beispielinhalt von $metadata"
+        }
+       },
+       "s04": {
+        "short": "Zu viele Daten",
+        "title": "GET auf das gesamte Entity Set: langsam und verschwenderisch",
+        "body": "`GET SalesOrders` ohne Bedingungen liefert sämtliche Kundenaufträge mit sämtlichen Feldern. Der Bildschirm benötigt nur vier Spalten und die offenen Aufträge, dennoch muss das Netz (insbesondere eine Mobilfunkverbindung) Tausende Zeilen und Dutzende ungenutzter Felder übertragen.",
+        "marks": [
+         "5.000 Zeilen × 60 Felder"
+        ],
+        "metrics": {
+         "payload": "vollständig"
+        }
+       },
+       "s05": {
+        "short": "$select, $filter",
+        "title": "$select und $filter: nur das Notwendige abrufen",
+        "body": "**Systemabfrageoptionen** (System Query Options) sind URL-Parameter, die Umfang und Reihenfolge der zurückgegebenen Daten steuern. `$select` wählt die abzurufenden Eigenschaften aus. `$filter` schränkt die Sammlung anhand einer Bedingung ein, etwa mit den Operatoren `eq`, `gt` und `and`.\nDer Server wendet diese Bedingungen vor der Rückgabe an, sodass die Antwort deutlich kleiner wird.",
+        "changes": [
+         "Die Antwort enthält nur noch vier Felder der offenen Aufträge"
+        ],
+        "panel": {
+         "title": "Die reduzierte URL"
+        },
+        "metrics": {
+         "payload": "nur das Nötige"
+        }
+       },
+       "s06": {
+        "short": "Paging",
+        "title": "$orderby, $top, $skip: clientseitiges Paging",
+        "body": "`$orderby` sortiert das Ergebnis. `$top=20` ruft die ersten 20 Datensätze ab, `$skip=20` überspringt 20 Datensätze, um zur nächsten Seite zu gelangen. Eine Tabelle in der UI nutzt dieses Paar, um Daten beim Scrollen schrittweise nachzuladen.\n`$count` liefert die Gesamtzahl der Datensätze, etwa für die Anzeige „1–20 von 5.000“.",
+        "flows": [
+         "Seite 2"
+        ],
+        "panel": {
+         "title": "Seite 2 abrufen"
+        },
+        "metrics": {
+         "payload": "20 Zeilen pro Seite",
+         "trips": "1 pro Seite"
+        }
+       },
+       "s07": {
+        "short": "Server-Paging",
+        "title": "Auch der Server kann das Ergebnis aufteilen",
+        "body": "Selbst wenn der Client kein `$top` sendet, kann der Service nur einen **Teil** des Ergebnisses liefern, zusammen mit einem **Next-Link** auf den nächsten Teil. Dies ist serverseitiges Paging, und der OData-Standard verpflichtet Clients, Next-Links korrekt zu verarbeiten.\nIm JSON-Format von OData V4 steht dieser Link unter `@odata.nextLink`.",
+        "callout": "Code, der nur das Array `value` liest und den Next-Link ignoriert, verliert unbemerkt Daten: Einem Bericht fehlen Zeilen, ohne dass es jemand bemerkt.",
+        "metrics": {
+         "payload": "Teilergebnis + Link",
+         "trips": "1 pro Seite"
+        }
+       },
+       "s08": {
+        "short": "N+1",
+        "title": "Aufträge mit Positionen: N+1 Anfragen",
+        "body": "Der Detailbildschirm benötigt die Kundenaufträge **und** deren Positionen (Items). Der naive Ansatz sendet eine Anfrage für die Auftragsliste und anschließend für jeden Auftrag eine weitere Anfrage nach dessen Positionen. Zwanzig Aufträge erfordern somit 21 Anfragen, von denen jede einen Netzwerk-Roundtrip kostet.",
+        "marks": [
+         "21 Anfragen"
+        ],
+        "metrics": {
+         "payload": "nur das Nötige"
+        }
+       },
+       "s09": {
+        "short": "$expand",
+        "title": "$expand: verknüpfte Daten in derselben Anfrage abrufen",
+        "body": "In `$metadata` ist eine Beziehung zwischen Entitäten eine **Navigationseigenschaft**, beispielsweise `Items` von `SalesOrder`. `$expand=Items` weist den Server an, jeden Kundenauftrag zusammen mit seinen Positionen in **einer** Antwort zurückzugeben.\nOptionen lassen sich darin verschachteln, beispielsweise `$expand=Items($select=Product,Quantity)`.",
+        "callout": "Nicht alles expandieren: Jede Expansionsebene vergrößert die Antwort. Expandiert werden sollte nur, was der Bildschirm tatsächlich anzeigt.",
+        "changes": [
+         "Aus 21 Anfragen wird 1"
+        ],
+        "panel": {
+         "title": "Eine Anfrage, der gesamte Datenbaum"
+        },
+        "metrics": {
+         "payload": "nur das Nötige"
+        }
+       },
+       "s10": {
+        "short": "Zusammenfassung",
+        "title": "Zusammenfassung: Daten über OData lesen",
+        "body": "Sie sind von „keine API“ zu einer einzigen, knappen Anfrage gelangt, die korrekt paginiert und verknüpfte Daten einschließt.",
+        "points": [
+         "OData ist ein OASIS-Standard auf Basis von HTTP: Jedes Entity Set hat eine URL und wird mit `GET`, `POST`, `PATCH` und `DELETE` angesprochen.",
+         "`$metadata` beschreibt das gesamte Modell: Bei einem unbekannten Service ist es zuerst zu lesen.",
+         "`$select` und `$filter` reduzieren Spalten und Zeilen direkt auf dem Server.",
+         "`$orderby`, `$top`, `$skip` und `$count` dienen dem clientseitigen Paging.",
+         "Dem Next-Link ist stets zu folgen: Der Server kann das Ergebnis selbst aufteilen.",
+         "`$expand` ruft verknüpfte Daten in einer Anfrage ab und vermeidet N+1."
+        ],
+        "next": "Nächste Lektion: Daten sicher schreiben mit CSRF-Token, ETags und $batch.",
+        "metrics": {
+         "payload": "nur das Nötige"
+        }
+       }
+      }
+     }
+    },
+    "odata-write": {
+     "title": "Daten sicher schreiben",
+     "description": "POST/PATCH/DELETE, CSRF-Token, ETag und $batch.",
+     "lesson": {
+      "summary": "Drei Schutzmechanismen für ändernde Operationen über SAP Gateway.",
+      "keyPoints": [
+       "Jede ändernde Anfrage an SAP Gateway benötigt ein X-CSRF-Token, das zuvor per GET mit dem Wert Fetch angefordert wird.",
+       "Stimmt das ETag in If-Match nicht überein, antwortet der Server mit 412 und nimmt keine Änderung vor.",
+       "Ein Change Set innerhalb von $batch ist eine einzige Änderungseinheit: alles oder nichts."
+      ],
+      "terms": [
+       {
+        "term": "CSRF-Token",
+        "meaning": "Token gegen Anfragefälschung, für ändernde Anfragen an SAP Gateway verpflichtend."
+       },
+       {
+        "term": "ETag",
+        "meaning": "Zeichenkette, die die aktuelle Version einer Entität repräsentiert."
+       },
+       {
+        "term": "Change Set",
+        "meaning": "Gruppe ändernder Anfragen innerhalb von $batch, die atomar angewendet wird."
+       }
+      ]
+     },
+     "visual": {
+      "goals": [
+       "Wissen, welche Methode anlegt, ändert und löscht",
+       "Verstehen, warum ein CSRF-Token nötig ist und wie es angefordert wird",
+       "Verlorene Aktualisierungen mit ETag und If-Match verhindern",
+       "Mit $batch und Change Sets atomar schreiben"
+      ],
+      "metrics": {
+       "token": "CSRF-Token",
+       "lock": "Schutz vor Überschreiben",
+       "atomic": "Mehrere Änderungen speichern"
+      },
+      "legend": [
+       "Anfrage",
+       "Antwort",
+       "mit Token",
+       "gefälscht oder fehlerhaft"
+      ],
+      "entities": {
+       "ui": {
+        "sub": "SAPUI5 · Browser"
+       },
+       "gw": {
+        "sub": "OData-Endpunkt"
+       },
+       "be": {
+        "sub": "Geschäftslogik"
+       },
+       "db": {
+        "sub": "Datenbank"
+       },
+       "evil": {
+        "label": "Schädliche Seite",
+        "sub": "anderer Tab von An"
+       },
+       "ui2": {
+        "sub": "Browser von Bình"
+       }
+      },
+      "steps": {
+       "s01": {
+        "short": "Daten schreiben",
+        "title": "Daten schreiben: POST, PATCH, DELETE",
+        "body": "Gelesen wird mit `GET`; geschrieben wird mit drei Methoden. `POST` auf ein Entity Set **legt** eine Entität **an** und liefert bei Erfolg `201 Created`. `PATCH` auf eine Entität **ändert** sie; der Standard empfiehlt, nur die zu ändernden Eigenschaften zu senden. `DELETE` **löscht** sie.\nIn SAP durchläuft jede ändernde Anfrage SAP Gateway und die Geschäftslogik von S/4HANA, bevor sie die Datenbank erreicht.",
+        "panel": {
+         "title": "Vier Operationen",
+         "lines": [
+          "GET     → lesen",
+          "POST    → anlegen (201 Created)",
+          "PATCH   → einzelne Eigenschaften ändern",
+          "DELETE  → löschen"
+         ]
+        }
+       },
+       "s02": {
+        "short": "CSRF",
+        "title": "Eine fremde Seite missbraucht die Sitzung von An",
+        "body": "An ist bei Fiori angemeldet; der Browser hängt das Sitzungscookie automatisch an Anfragen an SAP an. Öffnet An eine schädliche Seite und veranlasst diese den Browser, mit diesem Cookie eine **ändernde** Anfrage an SAP zu senden, kann der Server sie nicht von einer echten Anfrage von An unterscheiden.\nDieser Angriff heißt **CSRF** (Cross-Site Request Forgery).",
+        "callout": "Das Cookie-Attribut SameSite verringert dieses Risiko in modernen Browsern, doch SAP Gateway verlässt sich nicht auf den Browser: Es verlangt für jede ändernde Anfrage ein CSRF-Token.",
+        "labels": {
+         "evil-ui": "täuscht den Browser"
+        },
+        "flows": [
+         "gefälschtes POST"
+        ],
+        "marks": [
+         "Cookie weiterhin gültig"
+        ],
+        "metrics": {
+         "token": "keines"
+        }
+       },
+       "s03": {
+        "short": "X-CSRF-Token",
+        "title": "X-CSRF-Token: vor dem Schreiben ein Ticket anfordern",
+        "body": "Schritt 1: Eine **nicht ändernde** Anfrage (etwa `GET`) mit dem Header `X-CSRF-Token: Fetch` senden. Das Gateway erzeugt ein Token und liefert es im Header `X-CSRF-Token` der Antwort.\nSchritt 2: Jede ändernde Anfrage muss dieses Token im gleichnamigen Header zurücksenden.\nDie schädliche Seite kann die Antwort von SAP nicht lesen und besitzt daher kein Token, das sie mitsenden könnte.",
+        "changes": [
+         "Header X-CSRF-Token bei jeder ändernden Anfrage"
+        ],
+        "flows": [
+         "GET + Fetch",
+         "PATCH + Token"
+        ],
+        "panel": {
+         "title": "Zwei Schritte"
+        },
+        "metrics": {
+         "token": "vorhanden"
+        }
+       },
+       "s04": {
+        "short": "403",
+        "title": "Fehlendes oder ungültiges Token: 403 Forbidden",
+        "body": "Eine ändernde Anfrage ohne gültiges Token weist das Gateway mit `403 Forbidden` und einer Meldung wie „CSRF token validation failed“ zurück. Ist das Token nicht mehr gültig (etwa nach Ablauf der Sitzung), muss der Client ein neues Token anfordern und die Anfrage erneut senden.\nAuch ein `$batch` mit ändernden Operationen erfordert ein Token.",
+        "callout": "Bei OData V2 lässt sich die CSRF-Prüfung für einzelne Services deaktivieren, bei OData V4 auf SAP Gateway hingegen nicht. Clients sollten daher nicht auf eine deaktivierte Prüfung ausgelegt werden.",
+        "flows": [
+         "POST ohne Token"
+        ],
+        "metrics": {
+         "token": "verpflichtend"
+        }
+       },
+       "s05": {
+        "short": "Überschreiben",
+        "title": "Zwei Personen bearbeiten denselben Auftrag",
+        "body": "An und Bình öffnen beide Auftrag 42; die Menge beträgt 5. An ändert sie auf 10 und speichert. Bình sieht noch die alte Version, ändert 5 auf 6 und speichert. Der Server akzeptiert beides, sodass der Wert 10 von An unbemerkt überschrieben wird. Dies ist ein **Lost Update** (verlorene Aktualisierung).",
+        "flows": [
+         "An: qty=10",
+         "Bình: qty=6"
+        ],
+        "marks": [
+         "qty=6, Änderung von An verloren"
+        ],
+        "metrics": {
+         "token": "vorhanden",
+         "lock": "keiner"
+        }
+       },
+       "s06": {
+        "short": "ETag",
+        "title": "ETag und If-Match: optimistisches Sperren",
+        "body": "Beim Lesen liefert der Server zusätzlich ein **ETag**, eine Zeichenkette, die die aktuelle Version der Entität repräsentiert. Beim Ändern sendet der Client dieses ETag im Header `If-Match` zurück. Hat jemand die Entität inzwischen geändert, stimmt das ETag nicht mehr überein: Der Server antwortet mit `412 Precondition Failed` und **nimmt keine Änderung vor**. Bình muss zunächst die aktuelle Version laden.\nVerlangt der Service bedingte Anfragen und fehlt `If-Match`, antwortet der Server mit `428 Precondition Required`.",
+        "callout": "Dies ist optimistisches Sperren: Es wird nichts im Voraus gesperrt, geprüft wird erst beim Schreiben. Das passt gut zum Web, wo Bildschirme oft stundenlang geöffnet bleiben.",
+        "changes": [
+         "If-Match: <ETag> bei jedem PATCH/DELETE"
+        ],
+        "flows": [
+         "If-Match: alte Version"
+        ],
+        "marks": [
+         "412 Precondition Failed",
+         "qty=10 bleibt erhalten"
+        ],
+        "metrics": {
+         "token": "vorhanden"
+        }
+       },
+       "s07": {
+        "short": "Halb gespeichert",
+        "title": "Eine Schaltfläche Speichern, vier Anfragen",
+        "body": "Die Schaltfläche Speichern legt einen Kundenauftrag und drei Positionen an. Werden diese als vier separate Anfragen gesendet und schlägt die dritte fehl, enthält die Datenbank einen Auftrag mit nur zwei Positionen: inkonsistente Daten. Hinzu kommen vier Netzwerk-Roundtrips.",
+        "flows": [
+         "POST Auftrag",
+         "POST Positionen 1, 2",
+         "POST Position 3 scheitert"
+        ],
+        "marks": [
+         "Auftrag 43: eine Position fehlt"
+        ],
+        "metrics": {
+         "token": "vorhanden",
+         "atomic": "einzelne Anfragen"
+        }
+       },
+       "s08": {
+        "short": "$batch",
+        "title": "$batch und Change Sets: alles oder nichts",
+        "body": "`$batch` fasst mehrere Anfragen in **einer einzigen** HTTP-Anfrage zusammen. Die ändernden Anfragen werden in ein gemeinsames **Change Set** gelegt: Der OData-Standard behandelt das gesamte Change Set als eine Änderungseinheit, sodass der Server entweder alle oder keine Änderung anwendet.\nAuch eine `$batch`-Anfrage benötigt wie jede ändernde Anfrage ein CSRF-Token.",
+        "changes": [
+         "Aus 4 Anfragen wird 1, und zwar atomar"
+        ],
+        "panel": {
+         "title": "Innerhalb eines $batch",
+         "lines": [
+          "POST $batch",
+          "  Change Set:",
+          "    POST SalesOrders",
+          "    POST …/Items × 3",
+          "→ alle 4 speichern oder alle 4 verwerfen"
+         ]
+        },
+        "metrics": {
+         "token": "vorhanden"
+        }
+       },
+       "s09": {
+        "short": "Zusammenfassung",
+        "title": "Zusammenfassung: Daten sicher schreiben",
+        "body": "Drei Schutzmechanismen für jede ändernde Operation: der richtige Absender, die richtige Datenversion und das vollständige Änderungspaket.",
+        "points": [
+         "`POST` legt an (`201 Created`), `PATCH` ändert einzelne Eigenschaften, `DELETE` löscht.",
+         "SAP Gateway verlangt für jede ändernde Anfrage `X-CSRF-Token`; das Token wird per `GET` mit `X-CSRF-Token: Fetch` angefordert.",
+         "Fehlendes oder ungültiges Token: `403`. Ein neues Token anfordern und die Anfrage erneut senden.",
+         "ETag mit `If-Match` verhindert verlorene Aktualisierungen: Bei abweichender Version folgt `412` ohne Änderung.",
+         "`$batch` mit Change Set: alles oder nichts."
+        ],
+        "next": "Nächste Lektion (noch nicht erstellt): RAP, von CDS-Views zu OData-Services.",
+        "metrics": {
+         "token": "vorhanden"
+        }
+       }
+      }
+     }
+    },
+    "rap-service": {
+     "title": "RAP: Von CDS-Views zu OData-Services",
+     "description": "Geplant: wird beim nächsten @GenDeck-Lauf erstellt."
+    }
+   },
+   "questions": {
+    "odata-read-001": {
+     "prompt": "Der Bildschirm benötigt nur die drei Felder ID, Customer und Amount von SalesOrders. Welche Abfrageoption beschränkt die zurückgegebenen Felder?",
+     "explanation": "$select wählt die zurückzugebenden Eigenschaften aus. $filter schränkt Zeilen und nicht Spalten ein, $expand bezieht verknüpfte Entitäten ein und $top begrenzt die Anzahl der Zeilen."
+    },
+    "odata-read-002": {
+     "prompt": "Der Detailbildschirm benötigt 20 Kundenaufträge einschließlich der Positionen jedes Auftrags, mit möglichst wenigen Anfragen. Welcher Ansatz ist korrekt?",
+     "choices": [
+      "Für jeden Auftrag ein separates GET Items senden",
+      "$select=Items verwenden",
+      "$expand=Items verwenden",
+      "$filter=Items verwenden"
+     ],
+     "explanation": "$expand entlang der Navigationseigenschaft Items liefert die Aufträge samt Positionen in einer Antwort. Separate Anfragen je Auftrag führen zu N+1 Anfragen; $select und $filter beziehen keine verknüpften Entitäten ein."
+    },
+    "odata-read-003": {
+     "prompt": "Welche Aussagen über das Metadaten-Dokument ($metadata) sind korrekt?",
+     "choices": [
+      "Es beschreibt die Typen, Entity Sets, Funktionen und Aktionen des Service",
+      "Es enthält sämtliche Daten der Entitäten",
+      "Der Client liest es, um zu erfahren, welche Felder existieren und welche Typen sie haben",
+      "Es ist erst lesbar, nachdem ein CSRF-Token angefordert wurde"
+     ],
+     "explanation": "$metadata beschreibt das Modell und enthält keine Geschäftsdaten. Das Lesen ist eine nicht ändernde Anfrage und benötigt daher kein CSRF-Token; vielmehr dienen lesende Anfragen üblicherweise dazu, das Token anzufordern."
+    },
+    "odata-read-004": {
+     "prompt": "Die JSON-Antwort eines OData-V4-Service enthält @odata.nextLink. Wie ist dies zu interpretieren?",
+     "choices": [
+      "Die Anfrage ist an einem Paging-Fehler gescheitert",
+      "Der Client hat einen zu großen $top-Wert gesendet",
+      "Die Daten wurden auf dem Server gelöscht",
+      "Der Server hat nur einen Teil des Ergebnisses geliefert; der Link ruft den nächsten Teil ab"
+     ],
+     "explanation": "Es handelt sich um serverseitiges Paging: Der Server liefert einen Teil des Ergebnisses mit einem Next-Link, und der Standard verpflichtet Clients, Next-Links zu verarbeiten. Es ist kein Fehler und hängt nicht davon ab, ob der Client $top gesendet hat."
+    },
+    "odata-read-005": {
+     "prompt": "Geben Sie die Abfrageoption ein, mit der die ersten N Datensätze übersprungen werden (einschließlich des $-Zeichens).",
+     "explanation": "$skip überspringt N Datensätze und wird für das Paging meist mit $top kombiniert."
+    },
+    "odata-write-001": {
+     "prompt": "Eine PATCH-Anfrage an SAP Gateway liefert 403 mit der Meldung CSRF token validation failed. Was ist die plausibelste Ursache?",
+     "choices": [
+      "Fehlerhafte $filter-Syntax",
+      "Das ETag stimmt nicht überein",
+      "Die Entität existiert nicht",
+      "Ein fehlendes oder ungültiges Token im Header X-CSRF-Token"
+     ],
+     "explanation": "Das Gateway verlangt für jede ändernde Anfrage ein gültiges CSRF-Token. Ein abweichendes ETag führt zu 412, eine fehlende Entität zu 404 und ein Syntaxfehler in $filter zu 400."
+    },
+    "odata-write-002": {
+     "prompt": "Ein PATCH mit If-Match liefert 412 Precondition Failed. Was ist geschehen?",
+     "choices": [
+      "Das gesendete ETag entspricht nicht der aktuellen Version; es wurde keine Änderung geschrieben",
+      "Das CSRF-Token fehlt",
+      "Der Service unterstützt kein PATCH",
+      "Ein Teil der Änderung wurde geschrieben"
+     ],
+     "explanation": "Laut Standard antwortet der Service bei abweichendem ETag mit 412 und muss sicherstellen, dass keine Änderung wirksam wird. Ein fehlendes Token führt zu 403; 412 bedeutet niemals ein teilweises Schreiben."
+    },
+    "odata-write-003": {
+     "prompt": "Ein Change Set in einem $batch enthält vier ändernde Anfragen; die dritte scheitert. Was ist laut OData-Standard das Ergebnis?",
+     "choices": [
+      "Die ersten beiden Anfragen werden dennoch gespeichert",
+      "Nur die fehlgeschlagene Anfrage wird übersprungen",
+      "Keine Anfrage des Change Set wird angewendet",
+      "Der Server wiederholt die dritte Anfrage automatisch"
+     ],
+     "explanation": "Das gesamte Change Set ist eine Änderungseinheit: Der Server wendet alles oder nichts an. Es gibt weder ein teilweises Schreiben noch eine automatische Wiederholung."
+    },
+    "odata-write-004": {
+     "prompt": "In welchem Header sendet der Client beim Ändern einer Entität das erhaltene ETag?",
+     "explanation": "If-Match enthält das zuvor gelesene ETag; der Server verarbeitet die Anfrage nur, wenn es mit der aktuellen Version übereinstimmt."
+    }
+   },
+   "scenarios": {
+    "odata-read-s01": {
+     "title": "Ein Bericht mit fehlenden Zeilen",
+     "situation": "Das fiktive Unternehmen Nordwerk GmbH betreibt eine eigene Fiori-Anwendung, die offene Kundenaufträge auflistet. Die Buchhaltung meldet, dass die Anwendung nur 100 Aufträge anzeigt, während die Transaktion VA05 mehr als 4.000 zeigt. Der Code ruft GET SalesOrders?$filter=Status eq 'OPEN' auf und liest das Array value der Antwort. Auf dem Client wurde kein Limit von 100 konfiguriert.",
+     "question": "Wie diagnostizieren Sie die Ursache, und wie beheben Sie sie?",
+     "modelAnswer": "Der Service verwendet mit großer Wahrscheinlichkeit serverseitiges Paging: Er liefert die ersten 100 Datensätze mit einem Next-Link (@odata.nextLink in V4), und der Code ignoriert diesen Link. Ich würde dies anhand der Rohantwort im Network-Tab oder im SAP Gateway Client prüfen und nach dem Next-Link suchen. Zur Behebung folgt man entweder dem Next-Link, bis kein weiterer Link mehr geliefert wird, oder man paginiert aktiv mit $top/$skip in Verbindung mit $count=true, um die Gesamtzahl anzuzeigen. Bei Listen mit Tausenden Zeilen ist schrittweises Nachladen beim Scrollen dem vollständigen Laden vorzuziehen. Abschließend würde ich einen Test ergänzen, der $count mit der Anzahl der geladenen Zeilen vergleicht, damit sich der Fehler nicht wiederholt.",
+     "keyPoints": [
+      "Serverseitiges Paging und den Next-Link erkennen",
+      "Anhand der Rohantwort verifizieren",
+      "Dem Next-Link folgen oder aktiv paginieren",
+      "$count nutzen, um die Gesamtzahl zu kennen und zu prüfen"
+     ],
+     "followUps": [
+      "Warum sollten 4.000 Zeilen nicht auf einmal auf ein Smartphone geladen werden?"
+     ]
+    },
+    "odata-write-s01": {
+     "title": "403 nach der Mittagspause",
+     "situation": "Die Nutzer bei Nordwerk öffnen morgens die Anwendung zur Bearbeitung von Kundenaufträgen und lassen den Tab über die Mittagspause geöffnet. Am Nachmittag liefert ein Klick auf Speichern 403 Forbidden. Nach dem Neuladen der Seite funktioniert das Speichern. Die eigene Anwendung verwendet fetch, fordert das CSRF-Token einmal beim Start an und verwendet es dauerhaft weiter.",
+     "question": "Erläutern Sie die Ursache und schlagen Sie eine Korrektur im Client vor.",
+     "modelAnswer": "Ändernde Anfragen an SAP Gateway müssen ein gültiges CSRF-Token enthalten. Höchstwahrscheinlich ist das am Morgen angeforderte Token nach längerer Inaktivität nicht mehr gültig, sodass das PATCH mit 403 abgewiesen wird. Durch das Neuladen fordert die Anwendung ein neues Token an, weshalb es danach funktioniert. Die Korrektur: Jede ändernde Anfrage wird in eine Funktion gekapselt, die bei einem CSRF-bedingten 403 per GET mit X-CSRF-Token: Fetch ein neues Token anfordert und die Anfrage genau einmal wiederholt. Nicht endlos wiederholen und die CSRF-Prüfung nicht deaktivieren, was OData V4 ohnehin nicht zulässt.",
+     "keyPoints": [
+      "Ein ungültiges Token führt zu 403",
+      "Neues Token per GET + Fetch anfordern",
+      "Die Anfrage genau einmal wiederholen",
+      "Die CSRF-Prüfung nicht deaktivieren"
+     ],
+     "followUps": [
+      "Warum sollte nicht jeder 403-Fehler wiederholt werden?"
+     ]
+    }
+   },
+   "examTemplates": {
+    "mock-9": {
+     "title": "Probeprüfung: 9 Fragen"
+    }
+   }
+  }
+ }
+}

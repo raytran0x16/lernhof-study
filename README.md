@@ -1,10 +1,12 @@
 # Lernhof Study (Android + web)
 
-A study app for decks made by the `@GenDeck` skill in a Claude project (deck schema v2, v1 still
-read; the skill itself is `skill/gendeck/SKILL.md`, uploaded to claude.ai). A deck has three parts,
-one tab each: **Học** (the material condensed to its core, read module by module), **Thi thử**
-(questions checked by the app) and **Phỏng vấn** (real scenarios answered like in an interview,
-kept apart from the test). It also reads Lernhof course packs (each lesson's theory becomes the
+A study app for decks made by the `@GenDeck` skill in a Claude project (deck schema v3, v1 and v2
+still read; the skill itself is `skill/gendeck/SKILL.md`, uploaded to claude.ai). Decks are filed in
+**projects**, one per subject (SAP, Blockchain…). A deck has three parts, one tab each: **Học** (the
+course: chapters of visual lessons told in steps over an isometric drawing of the system, plus the
+reading condensed to its core), **Thi thử** (questions checked by the app) and **Phỏng vấn** (real
+scenarios answered like in an interview, kept apart from the test). The interface and the decks'
+content come in **Vietnamese, English and German** (1.3). It also reads Lernhof course packs (each lesson's theory becomes the
 module's reading; multiple choice and one-gap fill-in questions; flashcards and code tasks are
 skipped).
 
@@ -18,15 +20,30 @@ The same app runs in two places:
 
 ## What it does
 
-- **Library**: import a `.json` file (file picker: Downloads, Drive, …) or paste Claude's ```json block.
-  Re-importing the same `deck.id` keeps progress by question id and says what was added, changed, removed.
+- **Projects** (1.3): the home screen. A project is the root folder of one subject; its decks are the
+  modules inside. Create, rename, delete (its decks move to "Unassigned", progress stays). A deck names
+  its project itself (`deck.project`), so the filing syncs with the deck; an empty project lives on the
+  device that made it (and in backups). On a wide screen a **sidebar** shows the tree projects → decks
+  → chapters → lessons with each lesson's state; on a phone it is a drawer behind the menu button.
+- **Import** into a chosen project (or a new one): a `.json` file (file picker: Downloads, Drive, …) or
+  Claude's pasted ```json block. Re-importing the same `deck.id` keeps progress by id and says what was
+  added, changed, removed. A deck can move to another project from its home screen.
+- **Languages** (1.3): Tiếng Việt, English, Deutsch, one setting (sidebar or Settings, kept on the
+  device) for the interface and for the content. A deck carries its translations (`translations` in
+  schema v3, written by @GenDeck in an academic register); `src/deck/localize.ts` lays them over the deck
+  by id, so answers, exams and progress are the same in every language. A deck without that translation
+  is shown in its own language, with a note.
 - **Per deck** (1.2): Tổng quan with how far the reading, the questions and the interview have come;
   tiles for reading, core knowledge, mock exams, interview, wrong now and bookmarks.
-- **Học**: "Cốt lõi của toàn bộ tài liệu" (the deck's `overview`), then each module's reading
-  (`lesson`: summary, core ideas, short sections, terms, sources) with "Đã đọc xong", and its
-  questions on a second view (all / not done / wrong, two rings).
-- **Kiến thức cốt lõi** (replaced "câu điểm liệt" in 1.2): every core idea of every module on one
-  page, then the core questions (`critical: true`) to practise. A wrong core question no longer fails
+- **Học** (1.3: the whole GenDeck course): the deck's `overview`, then its chapters and lessons, each
+  with its state (done, in progress at step n, not started, planned). A **lesson in steps**
+  (`topic.visual`) runs problem → solution → new problem over an isometric drawing that changes with
+  each step (things appear, packets travel the links, numbers turn red or green, a code panel), with
+  the step's text, what changed, the goals ticked as they are reached, and ← → / R / Space on a
+  keyboard; reaching the last step marks the lesson done (synced like a read mark). A lesson to read
+  (`lesson`) works as in 1.2; a lesson still planned says how to have @GenDeck build it.
+- **Kiến thức cốt lõi** (replaced "câu điểm liệt" in 1.2): every core idea of every lesson on one
+  page (a lesson in steps gives the points of its recap), then the core questions (`critical: true`) to practise. A wrong core question no longer fails
   a mock exam; the result names them.
 - **Mock exams**: from `examTemplates` (or a default one): a random draw by topic quota, or fixed sets
   (Đề 1…n, always the same draw), timer, pass score, graded at the end or at once, auto-advance,
@@ -35,14 +52,14 @@ The same app runs in two places:
   answer (typed, kept on the device until rated, or said aloud), then the model answer, the points it
   must contain (ticked by the learner, ~70 % to pass), follow-up questions, and the learner's own
   verdict. "Buổi phỏng vấn thử": 5 in a row, not yet passed first.
-- **Results**: modules read, questions learned / right / wrong, "ready" = right twice in a row,
+- **Results**: lessons done, questions learned / right / wrong, "ready" = right twice in a row,
   interview verdicts, exam history.
 - **Sync** (1.1): at start, after an import, 15 s after answers, when the app comes back, when the
   network returns, and again by itself after a failure (20 s, 40 s, … up to 5 min).
   Progress is merged per question (the later answer wins, bookmarks by when they changed, exams
   are a union; read marks and interview verdicts by when they changed), never overwritten. A deck removed on one device is removed everywhere.
-- **Settings**: pairing (phone) or pairing codes, devices and sign-out (web); backup to one JSON file,
-  restore from it, wipe this device's copy.
+- **Settings**: language; pairing (phone) or pairing codes, devices and sign-out (web); backup to one
+  JSON file (decks, progress, projects), restore from it, wipe this device's copy.
 
 ## How the pieces fit
 
@@ -77,11 +94,18 @@ The same app runs in two places:
 
 ## Deck content (@GenDeck)
 
-`skill/gendeck/SKILL.md` is the skill that writes decks in a Claude project: what to write (the
-condensed reading, core ideas, questions, interview scenarios), schema v2, and a Python validator
-that agrees with `src/deck/schema.ts` (tested on the sample and on broken files). After changing the
-schema, change the skill with it and upload it again to claude.ai (Settings → Capabilities → Skills).
-`samples/sap-mm-demo.deck.json` is a v2 deck the tests read.
+`skill/gendeck/SKILL.md` is the skill that writes decks in a Claude project: it reads the
+technology's official documentation, plans a curriculum (chapters → lessons, built one chapter at a
+time), and writes visual lessons in steps, the condensed reading, questions, interview scenarios and
+the translations into the other two languages; schema v3, and a Python validator that agrees with
+`src/deck/schema.ts` (it also checks each translation and validates the translated deck). After
+changing the schema, change the skill with it and upload it again to claude.ai (Settings →
+Capabilities → Skills). `samples/sap-mm-demo.deck.json` (v2) and `samples/sap-odata.deck.json` (v3,
+with English and German) are the decks the tests read.
+
+The drawing (`src/ui/visual/scene.tsx`) is plain React SVG: the isometric projection
+P(x, y) = (ox + (x − y)·A, oy + (x + y)·A/2), things drawn back to front, labels and marks placed
+where they cover nothing, packets moved by `requestAnimationFrame` (still under reduced motion).
 
 ## Develop
 

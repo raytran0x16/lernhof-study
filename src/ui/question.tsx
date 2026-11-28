@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Question } from '../deck/schema';
 import { type Answer, isAnswered, isRight } from '../engine/answer';
+import { useI18n } from '../i18n';
 import { Icon } from './parts';
 
 // One question as every mode shows it. Choices are numbered 1…n and never shuffled (the @GenDeck
@@ -19,6 +20,7 @@ export function QuestionView(props: {
   onMark?: () => void;
 }) {
   const { q, answer, reveal } = props;
+  const { t } = useI18n();
   const [draft, setDraft] = useState<Answer | undefined>(answer);
   const open = props.onAnswer !== undefined && !reveal;
   const shown = reveal ? answer : props.commit === 'draft' ? answer : draft;
@@ -34,15 +36,15 @@ export function QuestionView(props: {
   return (
     <article className="question">
       <div className="q-head">
-        <span className="q-num">Câu {props.number}</span>
+        <span className="q-num">{t('q.number', { n: props.number })}</span>
         {q.critical && (
-          <span className="critical" title="Câu hỏi về kiến thức cốt lõi">
-            <Icon name="core" /> Cốt lõi
+          <span className="critical" title={t('q.coreTitle')}>
+            <Icon name="core" /> {t('q.core')}
           </span>
         )}
         <span className="q-id">[{q.id}]</span>
         {props.onMark && (
-          <button type="button" className={`icon-btn mark${props.marked ? ' on' : ''}`} aria-pressed={!!props.marked} aria-label="Đánh dấu câu này" onClick={props.onMark}>
+          <button type="button" className={`icon-btn mark${props.marked ? ' on' : ''}`} aria-pressed={!!props.marked} aria-label={t('q.mark')} onClick={props.onMark}>
             <Icon name="flag" />
           </button>
         )}
@@ -88,31 +90,31 @@ export function QuestionView(props: {
             if (e.key === 'Enter' && props.commit === 'confirm' && isAnswered(draft)) props.onAnswer?.(draft!);
           }}
           readOnly={!open}
-          placeholder="Gõ câu trả lời…"
+          placeholder={t('q.placeholder')}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          aria-label="Câu trả lời"
+          aria-label={t('q.answerAria')}
         />
       )}
-      {q.type === 'multi' && !reveal && <p className="hint">Chọn tất cả đáp án đúng.</p>}
+      {q.type === 'multi' && !reveal && <p className="hint">{t('q.multiHint')}</p>}
 
       {open && props.commit === 'confirm' && q.type !== 'single' && (
         <button type="button" className="btn primary block" disabled={!isAnswered(draft)} onClick={() => props.onAnswer!(draft!)}>
-          <Icon name="check" /> Kiểm tra
+          <Icon name="check" /> {t('q.check')}
         </button>
       )}
 
       {reveal && (
         <section className={`verdict ${right ? 'ok' : 'ko'}`} aria-live="polite">
-          <strong>{right ? 'Đúng' : answer === undefined ? 'Chưa trả lời' : 'Sai'}</strong>
-          {!right && q.type === 'text' && <p>Đáp án: {q.accept.join(' · ')}</p>}
-          {!right && q.type === 'multi' && <p>Đáp án: {q.answer.map((a) => a + 1).join(', ')}</p>}
-          {!right && q.type === 'single' && <p>Đáp án: {q.answer + 1}</p>}
+          <strong>{right ? t('q.right') : answer === undefined ? t('q.unanswered') : t('q.wrong')}</strong>
+          {!right && q.type === 'text' && <p>{t('q.solution', { a: q.accept.join(' · ') })}</p>}
+          {!right && q.type === 'multi' && <p>{t('q.solution', { a: q.answer.map((a) => a + 1).join(', ') })}</p>}
+          {!right && q.type === 'single' && <p>{t('q.solution', { a: q.answer + 1 })}</p>}
           {q.explanation && <p className="explain">{q.explanation}</p>}
           {q.source?.startsWith('https://') && (
             <a className="source" href={q.source} target="_blank" rel="noopener noreferrer">
-              <Icon name="link" /> Nguồn: {new URL(q.source).hostname}
+              <Icon name="link" /> {t('common.source', { host: new URL(q.source).hostname })}
             </a>
           )}
         </section>

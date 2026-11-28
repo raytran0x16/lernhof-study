@@ -5,7 +5,7 @@ import { Deck } from './schema';
 // What an import gives back: a valid deck, or every problem with its path (all at once, so one
 // round trip to Claude fixes them all).
 export type Parsed =
-  | { ok: true; deck: Deck; note?: string }
+  | { ok: true; deck: Deck; skipped?: number } // skipped: course-pack exercises the app cannot grade
   | { ok: false; problems: string[] };
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -25,16 +25,16 @@ export function parseDeck(raw: string): Parsed {
   } catch (e) {
     return { ok: false, problems: [`Không phải JSON hợp lệ: ${(e as Error).message}`] };
   }
-  let note: string | undefined;
+  let skipped: number | undefined;
   if (looksLikeCoursePack(data)) {
     const converted = fromCoursePack(data);
     if (!converted.ok) return converted;
     data = converted.deck;
-    note = converted.note;
+    skipped = converted.skipped;
   }
   const result = Deck.safeParse(data);
   if (!result.success) return { ok: false, problems: describe(result.error) };
-  return { ok: true, deck: result.data, note };
+  return { ok: true, deck: result.data, skipped };
 }
 
 export function describe(error: z.ZodError): string[] {

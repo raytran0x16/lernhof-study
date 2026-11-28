@@ -620,7 +620,6 @@ code {
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .brand-btn { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 6px; font-size: 1.15rem; font-weight: 750; letter-spacing: -0.01em; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--strip); color: #fff; font-size: 1rem; font-weight: 800; }
-.side-lang { margin: 0 4px; }
 .side-tree { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .side-tree ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .side-label { display: flex; align-items: center; justify-content: space-between; padding: 12px 6px 4px 10px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }

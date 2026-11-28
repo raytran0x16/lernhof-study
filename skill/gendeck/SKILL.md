@@ -659,6 +659,6 @@ Kiểm tra nội dung (không cần code):
    - Các phần tài liệu chính thức đã đọc và phiên bản công nghệ.
    - Giả định đã đặt; những bài/câu (id) **kém chắc chắn nhất** để người dùng kiểm tra lại.
    - Ngôn ngữ: bản gốc và hai bản dịch; phần nào chưa dịch (nếu có) và lý do.
-   - Cách học: *Lernhof Study (https://lernhof-study.vercel.app hoặc app Android) → project `<deck.project>` → Thêm bộ đề → chọn file*; đổi VI/EN/DE ở thanh bên trái hoặc trong Cài đặt.
+   - Cách học: *Lernhof Study (https://lernhof-study.vercel.app hoặc app Android) → project `<deck.project>` → Thêm bộ đề → chọn file*; đổi VI/EN/DE trong Cài đặt → Ngôn ngữ.
    - Lần sau: `@GenDeck tiếp` kèm file vừa tải để build chương kế.
 3. Không lặp lại nội dung bài, câu hỏi hay tình huống trong phần chat.

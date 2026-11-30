@@ -95,6 +95,12 @@ export const KINDS = [
   'external',
   'doc',
 ] as const;
+// Optional pictogram on a thing's top face, so two things of the same kind (two n8n nodes, say)
+// still look different. Purely visual: the kind keeps deciding the shape.
+export const ICONS = [
+  'webhook', 'mail', 'sheet', 'chat', 'ai', 'code', 'http', 'clock', 'filter', 'loop',
+  'merge', 'wait', 'alert', 'file', 'globe', 'memory', 'lock', 'pin', 'search', 'database',
+] as const;
 export const TONES = ['request', 'response', 'danger', 'secure', 'data', 'neutral'] as const;
 export const STEP_KINDS = ['problem', 'solution', 'concept', 'technique', 'warning', 'recap'] as const;
 const tone = z.enum(TONES, 'tone: request|response|danger|secure|data|neutral');
@@ -110,9 +116,17 @@ const Entity = z.strictObject({
   x: coord,
   y: coord,
   tone: tone.optional(),
+  icon: z.enum(ICONS, 'icon lạ').optional(),
+  about: text(300).optional(), // its role in this lesson, shown when the learner taps it
 });
 const Link = z.strictObject({ id, from: id, to: id, label: text(40).optional(), style: z.enum(['solid', 'dashed']).optional() });
-const Flow = z.strictObject({ path: z.array(id).min(2).max(8), tone, reply: tone.optional(), label: text(40).optional() });
+const Flow = z.strictObject({
+  path: z.array(id).min(2).max(8),
+  tone,
+  reply: tone.optional(),
+  label: text(40).optional(),
+  about: text(200).optional(), // what this piece of data is, shown when the learner taps it
+});
 const Mark = z.strictObject({ on: id, text: text(40), tone });
 const Panel = z.strictObject({ title: text(60), lines: z.array(text(90)).min(1).max(6), highlight: z.int().min(0).optional() });
 const Scene = z.strictObject({
@@ -224,6 +238,7 @@ const StepTr = z.strictObject({
   metrics: byId(text(30)), // metric id → this step's value
   labels: byId(text(40)), // link id → this step's label
   flows: list(40, 4), // by position: each flow's label
+  flowsAbout: list(200, 4), // by position: each flow's about
   marks: list(40, 5),
   panel: z.strictObject({ title: tx(60), lines: list(90, 6) }).optional(),
 });
@@ -231,7 +246,7 @@ const VisualTr = z.strictObject({
   goals: list(200, 8),
   metrics: byId(text(30)), // metric id → label
   legend: list(40, 6),
-  entities: byId(z.strictObject({ label: tx(40), sub: tx(60) })),
+  entities: byId(z.strictObject({ label: tx(40), sub: tx(60), about: tx(300) })),
   links: byId(text(40)), // link id → label
   steps: byId(StepTr),
 });
@@ -463,6 +478,7 @@ function checkTranslations(d: z.infer<typeof DeckBase>, issue: Issue) {
         same([...sp, 'changes'], st.changes, s.changes);
         same([...sp, 'points'], st.points, s.points);
         same([...sp, 'flows'], st.flows, s.scene.flows);
+        same([...sp, 'flowsAbout'], st.flowsAbout, s.scene.flows);
         same([...sp, 'marks'], st.marks, s.scene.marks);
         same([...sp, 'panel', 'lines'], st.panel?.lines, s.scene.panel?.lines);
         if (st.panel && !s.scene.panel) issue([...sp, 'panel'], 'bước không có panel');

@@ -118,7 +118,7 @@ function visualOver(v: VisualT, t: VisualTr): VisualT {
     ...(v.legend && { legend: v.legend.map((g, i) => ({ ...g, label: t.legend?.length === v.legend!.length ? t.legend[i] : g.label })) }),
     entities: v.entities.map((e) => {
       const et = t.entities?.[e.id];
-      return et ? { ...e, label: pick(et.label, e.label), ...optional('sub', et.sub, e.sub) } : e;
+      return et ? { ...e, label: pick(et.label, e.label), ...optional('sub', et.sub, e.sub), ...optional('about', et.about, e.about) } : e;
     }),
     ...(v.links && { links: v.links.map((l) => (t.links?.[l.id] !== undefined ? { ...l, label: t.links[l.id] } : l)) }),
     steps: v.steps.map((s) => {
@@ -142,7 +142,11 @@ function visualOver(v: VisualT, t: VisualTr): VisualT {
         scene: {
           ...sc,
           ...((sc.labels || st.labels) && { labels: { ...sc.labels, ...st.labels } }),
-          ...(sc.flows && { flows: byPos(sc.flows, st.flows, 'label') }),
+          ...(sc.flows && {
+            flows: byPos(sc.flows, st.flows, 'label')!.map((f, i) =>
+              f.about !== undefined && st.flowsAbout?.length === sc.flows!.length ? { ...f, about: pick(st.flowsAbout[i], f.about) } : f,
+            ),
+          }),
           ...(sc.marks && { marks: byPos(sc.marks, st.marks, 'text') }),
           ...(sc.panel && {
             panel: { ...sc.panel, title: pick(st.panel?.title, sc.panel.title), lines: sameList(st.panel?.lines, sc.panel.lines) },

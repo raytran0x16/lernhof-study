@@ -6,7 +6,7 @@ description: "Dùng khi người dùng gõ @GenDeck (kèm hoặc không kèm yê
 # @GenDeck: biến tài liệu chính thức thành khoá học trực quan
 
 Người dùng chỉ gõ `@GenDeck`, đôi khi kèm vài chữ. Bạn tự suy ra phần còn lại theo các bước dưới đây.
-Kết quả cuối cùng LUÔN là **file `<deck-id>.json` hợp lệ theo schema v3** (mục 8), có đủ ba ngôn ngữ Việt, Anh, Đức (mục 8.1), kèm tóm tắt ngắn.
+Kết quả cuối cùng LUÔN là **file `<Project>_<YYYY-MM-DD>.json` hợp lệ theo schema v3** (mục 8; quy tắc đặt tên ở mục 12), có đủ ba ngôn ngữ Việt, Anh, Đức (mục 8.1), kèm tóm tắt ngắn.
 
 Một bộ đề có năm phần:
 
@@ -116,7 +116,9 @@ Mỗi bài có **một sân khấu cố định**: khai báo mọi `entities` v�
 
 - 3–10 entity. `kind` quyết định hình vẽ và màu:
   `client` (laptop/trình duyệt/app), `user`, `attacker` (người), `server`, `gateway`, `service`, `contract` (khối hộp), `db`, `storage` (trụ), `queue`, `cache`, `key`, `wallet`, `external` (hộp có biểu tượng), `chain` (ba khối chồng), `doc` (tờ tài liệu: chứng từ, $metadata, file cấu hình).
-- `label` ≤40 (nên ≤16), `sub` ≤60 (nên ≤22): tên cụ thể ("SAP Gateway", "OData endpoint"), không chung chung ("Server 1").
+- `label` ≤40 (nên ≤16), `sub` ≤60 (nên ≤22): tên cụ thể ("SAP Gateway", "OData endpoint"), không chung chung ("Server 1"). App chỉ vẽ `label` trên sơ đồ; `sub`, `about` và các kết nối hiện trong thẻ mô tả khi người học chạm (hoặc nhấn chuột phải) vào object.
+- `icon` (tuỳ chọn, nên có): hình nhỏ trên mặt trên của khối, để hai object cùng `kind` vẫn trông khác nhau (ví dụ hai node n8n: Webhook `webhook`, Gmail `mail`). Chọn trong: `webhook`, `mail`, `sheet`, `chat`, `ai`, `code`, `http`, `clock`, `filter`, `loop`, `merge`, `wait`, `alert`, `file`, `globe`, `memory`, `lock`, `pin`, `search`, `database`. Không có icon hợp thì bỏ trống; `kind` vẫn quyết định hình khối.
+- `about` (≤300, **bắt buộc với mọi entity của bài mới**): 1–2 câu nói object này **là gì và làm gì trong bài** ("Trigger node nhận POST từ form; nội dung request nằm trong `$json.body`"), không lặp lại `label`.
 - Toạ độ lưới `x`, `y` là số 0–12. Trên màn hình: **tăng x đi xuống-phải, tăng y đi xuống-trái**.
   - Luồng chính đặt trên một hàng `y` cố định, các entity cách nhau **3 ô** theo `x` (ví dụ `x` = 0, 3, 6, 9).
   - Tác nhân phụ (kẻ tấn công, người dùng thứ hai, dịch vụ phụ) đặt lệch hàng 3–4 ô theo `y`, không chen giữa luồng chính.
@@ -126,11 +128,11 @@ Mỗi bài có **một sân khấu cố định**: khai báo mọi `entities` v�
 ### 4.4 Diễn biến từng bước (`scene`)
 
 - `show`: id các entity và link đang hiện. Link hiện thì cả hai đầu phải hiện. Bước đầu thường chỉ hiện vài thành phần; thành phần mới xuất hiện ở bước giới thiệu nó.
-- `flows` (≤3 nên dùng, tối đa 4): gói tin chạy theo `path` (danh sách entity liền kề nhau qua link đang hiện). `tone`: `request` (gửi đi), `response` (trả về), `danger` (giả mạo, lỗi, dữ liệu lộ), `secure` (đã mã hoá/có token), `data` (metadata, cấu hình), `neutral`. `reply` = tone của chiều về. `label` ngắn: chính request đó ("PATCH SalesOrders(42)").
+- `flows` (≤3 nên dùng, tối đa 4): gói tin chạy theo `path` (danh sách entity liền kề nhau qua link đang hiện). `tone`: `request` (gửi đi), `response` (trả về), `danger` (giả mạo, lỗi, dữ liệu lộ), `secure` (đã mã hoá/có token), `data` (metadata, cấu hình), `neutral`. `reply` = tone của chiều về. `label` ngắn: chính request đó ("PATCH SalesOrders(42)"). `about` (tuỳ chọn, ≤200): gói dữ liệu này chứa gì, khi cần nói rõ hơn `label`. Người học chạm vào gói đang chạy để xem `label`, loại (theo `legend`), đường đi và `about`, nên không cần chú thích màu riêng.
 - `focus`: thành phần là chủ đề của bước. `alert`: thành phần đang gặp sự cố (tô đỏ, nhấp nháy). Dùng tiết chế: 1–2 id.
 - `marks` (≤2 nên dùng): nhãn nổi trên entity, ≤22 ký tự: kết quả quan sát được ("403 Forbidden", "21 request").
 - `labels`: đổi nhãn link riêng cho bước này.
-- `panel` (tuỳ chọn): khung chữ đơn cách cho URL, header, đoạn code, chuỗi bước. ≤6 dòng, mỗi dòng nên ≤50 ký tự. `highlight` = chỉ số dòng quan trọng nhất.
+- `panel` (tuỳ chọn): khung chữ đơn cách cho URL, header, đoạn code, chuỗi bước. ≤6 dòng, mỗi dòng nên ≤50 ký tự. `highlight` = chỉ số dòng quan trọng nhất. Dòng viết dạng `Nhãn: giá trị` (nhãn ≤22 ký tự, không có dấu ngoặc kép) được app hiện thành hàng có nhãn riêng, nên dùng dạng này cho so sánh/giải thích ("Schema: …", "Đường dẫn: …", "Dùng khi: …"); dòng khác hiện như code có số dòng. Viết cụ thể, có giá trị thật của ví dụ, không chung chung.
 
 ### 4.5 Metrics, goals, legend
 
@@ -196,8 +198,9 @@ Mọi bài đã build đều có `lesson`, kể cả bài có `visual`:
         "goals": [ { "text": "…", "step": "s03" } ],         // ≤8; text ≤200; step phải tồn tại
         "metrics": [ { "id": "payload", "label": "Dữ liệu trả về" } ],   // ≤4; label ≤30
         "legend": [ { "tone": "request", "label": "request" } ],         // ≤6; label ≤40
-        "entities": [ { "id": "gw", "kind": "gateway", "label": "SAP Gateway", "sub": "OData endpoint", "x": 3, "y": 5, "tone": "secure" } ],
-                                                             // 1–16; label ≤40, sub ≤60, x/y 0–12, tone tuỳ chọn
+        "entities": [ { "id": "gw", "kind": "gateway", "label": "SAP Gateway", "sub": "OData endpoint", "x": 3, "y": 5, "tone": "secure",
+                        "icon": "http", "about": "Nhận request OData từ Fiori và chuyển vào S/4HANA." } ],
+                                                             // 1–16; label ≤40, sub ≤60, x/y 0–12, tone/icon tuỳ chọn, about ≤300
         "links": [ { "id": "ui-gw", "from": "ui", "to": "gw", "label": "HTTPS", "style": "dashed" } ],
                                                              // ≤24; label ≤40; style solid|dashed
         "steps": [                                           // 3–16; bước cuối kind = recap
@@ -211,8 +214,8 @@ Mọi bài đã build đều có `lesson`, kể cả bài có `visual`:
               "show": ["ui", "gw", "ui-gw"],                // ≤40 id; link hiện thì 2 đầu phải hiện
               "focus": ["gw"], "alert": ["ui-gw"],          // ⊆ show
               "labels": { "ui-gw": "GET" },                 // chỉ link đang hiện; ≤40
-              "flows": [ { "path": ["ui", "gw"], "tone": "request", "reply": "response", "label": "GET SalesOrders" } ],
-                                                             // ≤4; path 2–8 entity liền kề qua link đang hiện
+              "flows": [ { "path": ["ui", "gw"], "tone": "request", "reply": "response", "label": "GET SalesOrders", "about": "…" } ],
+                                                             // ≤4; path 2–8 entity liền kề qua link đang hiện; about ≤200
               "marks": [ { "on": "ui", "text": "403 Forbidden", "tone": "danger" } ],   // ≤5; text ≤40
               "panel": { "title": "…", "lines": ["…"], "highlight": 1 }                 // title ≤60; 1–6 dòng ≤90
             } }
@@ -243,7 +246,7 @@ Mọi bài đã build đều có `lesson`, kể cả bài có `visual`:
         "visual": {
           "goals": ["…"], "legend": ["…"],                               // theo vị trí: chữ của goals[i].text / legend[i].label
           "metrics": { "payload": "Data returned" },                     // metric id → label
-          "entities": { "gw": { "label": "SAP Gateway", "sub": "OData endpoint" } },
+          "entities": { "gw": { "label": "SAP Gateway", "sub": "OData endpoint", "about": "…" } },
           "links": { "ui-gw": "HTTPS" },                                 // link id → label
           "steps": { "s01": {
             "short": "…", "title": "…", "body": "…", "callout": "…",   // callout: chỉ text
@@ -251,6 +254,7 @@ Mọi bài đã build đều có `lesson`, kể cả bài có `visual`:
             "metrics": { "payload": "all rows" },                        // metric id → value của bước
             "labels": { "ui-gw": "GET" },                                // link id → nhãn của bước
             "flows": ["GET SalesOrders"], "marks": ["403 Forbidden"],   // theo vị trí: flows[i].label, marks[i].text
+            "flowsAbout": ["…"],                                         // theo vị trí: flows[i].about (chỉ khi mọi flow của bước có about)
             "panel": { "title": "…", "lines": ["…"] } } } } } },
       "questions": { "odata-read-001": { "prompt": "…", "choices": ["…","…","…","…"], "explanation": "…" } },
       "scenarios": { "odata-read-s01": { "title": "…", "situation": "…", "question": "…", "modelAnswer": "…", "keyPoints": ["…"], "followUps": ["…"] } },
@@ -287,7 +291,7 @@ Không bao giờ dịch hoặc đổi: mọi `id`, `answer`, `accept`, `caseSens
 
 Quy tắc cấu trúc (validator và app kiểm tra):
 - Đối tượng có id được dịch **theo id** (`chapters`, `topics`, `questions`, `scenarios`, `examTemplates`, `entities`, `links`, `steps`, `metrics`). Id phải có trong bộ đề.
-- Danh sách được dịch **theo vị trí** và phải có **đúng số phần tử** như bản gốc: `keyPoints`, `sections`, `terms`, `goals`, `legend`, `changes`, `points`, `flows`, `marks`, `panel.lines`, `choices`, `followUps`. Đặc biệt `choices` phải giữ nguyên thứ tự vì `answer` trỏ theo vị trí.
+- Danh sách được dịch **theo vị trí** và phải có **đúng số phần tử** như bản gốc: `keyPoints`, `sections`, `terms`, `goals`, `legend`, `changes`, `points`, `flows`, `flowsAbout`, `marks`, `panel.lines`, `choices`, `followUps`. `about` của entity dịch trong `entities.<id>.about`. Đặc biệt `choices` phải giữ nguyên thứ tự vì `answer` trỏ theo vị trí.
 - Chỉ dịch phần đang có ở bản gốc (bước không có `callout` thì không có `callout` dịch). Độ dài tối đa như bản gốc.
 - Phần nào bỏ trống thì app hiện bản gốc; nhưng bộ đề giao cho người dùng phải dịch **đủ mọi phần hiển thị**.
 - Dịch sau khi bản gốc đã qua validator; nếu có công cụ chạy code, viết bản dịch thành từng file nhỏ theo bài rồi ghép bằng `merge.py` (mục 9).
@@ -328,7 +332,7 @@ json.dump(merge(old, part, sys.argv[3]), open(sys.argv[4], "w", encoding="utf-8"
 
 ## 10. Bản v2 cho app bản cũ
 
-App Lernhof Study từ **1.3** đọc thẳng v3, kể cả `translations`: mặc định **không** xuất file v2. Chỉ khi người dùng còn app 1.2 hoặc gõ `@GenDeck v2` mới xuất thêm `<deck-id>.v2.json`: bỏ `chapters`, `chapterId`, `visual`, `translations`, đặt `schemaVersion` 2. Câu hỏi, tình huống, phần đọc giữ nguyên nên tiến độ không đổi. Chạy validator cho cả hai file.
+App Lernhof Study từ **1.3** đọc thẳng v3, kể cả `translations`: mặc định **không** xuất file v2. Chỉ khi người dùng còn app 1.2 hoặc gõ `@GenDeck v2` mới xuất thêm `<Project>_<YYYY-MM-DD>.v2.json`: bỏ `chapters`, `chapterId`, `visual`, `translations`, đặt `schemaVersion` 2. Câu hỏi, tình huống, phần đọc giữ nguyên nên tiến độ không đổi. Chạy validator cho cả hai file.
 
 ```python
 # to_v2.py  —  python3 to_v2.py <deck-id>.json  →  <deck-id>.v2.json
@@ -346,6 +350,7 @@ Nếu có công cụ chạy code, lưu file rồi chạy validator dưới đây
 import json, re, sys
 ID=re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$"); IMG=re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"); HTTPS=re.compile(r"^https://[^\s<>\"']+$")
 KINDS={"client","user","attacker","server","gateway","service","db","storage","queue","cache","key","chain","contract","wallet","external","doc"}
+ICONS={"webhook","mail","sheet","chat","ai","code","http","clock","filter","loop","merge","wait","alert","file","globe","memory","lock","pin","search","database"}
 TONES={"request","response","danger","secure","data","neutral"}; STEPK={"problem","solution","concept","technique","warning","recap"}
 def validate(d):
     E=[]; err=lambda p,m:E.append(f"{p}: {m}")
@@ -375,9 +380,11 @@ def validate(d):
         ents,links,ids={}, {}, set()
         for k,e in enumerate(arr(x.get("entities"),p+".entities",1,16)):
             q=f"{p}.entities.{k}"
-            if not keys(e,{"id","kind","label","sub","x","y","tone"},{"id","kind","label","x","y"},q): continue
+            if not keys(e,{"id","kind","label","sub","x","y","tone","icon","about"},{"id","kind","label","x","y"},q): continue
             ident(e.get("id"),q+".id"); s(e.get("label"),q+".label",40)
             if "sub" in e: s(e["sub"],q+".sub",60)
+            if "about" in e: s(e["about"],q+".about",300)
+            if "icon" in e and e["icon"] not in ICONS: err(q+".icon","icon lạ")
             if e.get("kind") not in KINDS: err(q+".kind","kind lạ")
             if "tone" in e and e["tone"] not in TONES: err(q+".tone","tone lạ")
             num(e.get("x"),q+".x",0,12); num(e.get("y"),q+".y",0,12)
@@ -443,13 +450,14 @@ def validate(d):
                 s(lv,f"{qs}.labels.{lk}",40)
             for j,f in enumerate(arr(sc.get("flows",[]),qs+".flows",0,4)):
                 fq=f"{qs}.flows.{j}"
-                if not keys(f,{"path","tone","reply","label"},{"path","tone"},fq): continue
+                if not keys(f,{"path","tone","reply","label","about"},{"path","tone"},fq): continue
                 pa=arr(f.get("path"),fq+".path",2,8)
                 [err(fq+".path",f"{v} không hiện") for v in pa if v not in ents or v not in show]
                 [err(fq+".path",f"{a}→{b} không có link đang hiện") for a,b in zip(pa,pa[1:]) if a in ents and b in ents and not connected(a,b,show)]
                 if f.get("tone") not in TONES: err(fq+".tone","tone lạ")
                 if "reply" in f and f["reply"] not in TONES: err(fq+".reply","tone lạ")
                 if "label" in f: s(f["label"],fq+".label",40)
+                if "about" in f: s(f["about"],fq+".about",200)
             for j,m in enumerate(arr(sc.get("marks",[]),qs+".marks",0,5)):
                 if keys(m,{"on","text","tone"},{"on","text","tone"},f"{qs}.marks.{j}"):
                     s(m.get("text"),f"{qs}.marks.{j}.text",40)
@@ -580,13 +588,13 @@ def structure(d,o,at,err,keys):
         if not keys(vt,{"goals","metrics","legend","entities","links","steps"},set(),tp+".visual"): continue
         for k in ("goals","legend"): same(f"{tp}.visual.{k}",vt.get(k),vv.get(k))
         known(tp+".visual.metrics",vt.get("metrics"),{m.get("id") for m in vv.get("metrics") or []})
-        for e,et in known(tp+".visual.entities",vt.get("entities"),byid(vv.get("entities"))).items(): keys(et,{"label","sub"},set(),f"{tp}.visual.entities.{e}")
+        for e,et in known(tp+".visual.entities",vt.get("entities"),byid(vv.get("entities"))).items(): keys(et,{"label","sub","about"},set(),f"{tp}.visual.entities.{e}")
         known(tp+".visual.links",vt.get("links"),byid(vv.get("links")))
         ST=byid(vv.get("steps"))
         for sid,st in known(tp+".visual.steps",vt.get("steps"),ST).items():
             s0=ST[sid]; sc=s0.get("scene") or {}; sp=f"{tp}.visual.steps.{sid}"
-            if not keys(st,{"short","title","body","callout","changes","points","next","metrics","labels","flows","marks","panel"},set(),sp): continue
-            for k,b in (("changes",s0.get("changes")),("points",s0.get("points")),("flows",sc.get("flows")),("marks",sc.get("marks"))): same(f"{sp}.{k}",st.get(k),b)
+            if not keys(st,{"short","title","body","callout","changes","points","next","metrics","labels","flows","flowsAbout","marks","panel"},set(),sp): continue
+            for k,b in (("changes",s0.get("changes")),("points",s0.get("points")),("flows",sc.get("flows")),("flowsAbout",sc.get("flows")),("marks",sc.get("marks"))): same(f"{sp}.{k}",st.get(k),b)
             for k,base in (("callout",s0),("next",s0),("points",s0),("panel",sc)):
                 if k in st and k not in base: err(f"{sp}.{k}",f"bước không có {k}")
             if "panel" in st and "panel" in sc and keys(st["panel"],{"title","lines"},set(),sp+".panel"): same(sp+".panel.lines",st["panel"].get("lines"),sc["panel"].get("lines"))
@@ -623,7 +631,7 @@ def overlay(d,o):
         for i,x in enumerate(vt.get("goals") or []): at(v.get("goals") or [],i,"text",x)
         for i,x in enumerate(vt.get("legend") or []): at(v.get("legend") or [],i,"label",x)
         for m in v.get("metrics") or []: m["label"]=(vt.get("metrics") or {}).get(m.get("id"),m.get("label"))
-        for e in v.get("entities") or []: put(e,(vt.get("entities") or {}).get(e.get("id")),("label","sub"))
+        for e in v.get("entities") or []: put(e,(vt.get("entities") or {}).get(e.get("id")),("label","sub","about"))
         for l in v.get("links") or []:
             if l.get("id") in (vt.get("links") or {}): l["label"]=vt["links"][l["id"]]
         for s0 in v.get("steps") or []:
@@ -635,6 +643,8 @@ def overlay(d,o):
                 if mk in (s0.get("metrics") or {}): s0["metrics"][mk]["value"]=mv
             for lk,lv in (st.get("labels") or {}).items(): sc.setdefault("labels",{})[lk]=lv
             for i,x in enumerate(st.get("flows") or []): at(sc.get("flows") or [],i,"label",x)
+            for i,x in enumerate(st.get("flowsAbout") or []):
+                if i<len(sc.get("flows") or []) and "about" in sc["flows"][i]: sc["flows"][i]["about"]=x
             for i,x in enumerate(st.get("marks") or []): at(sc.get("marks") or [],i,"text",x)
             if "panel" in st and "panel" in sc: put(sc["panel"],st["panel"],("title","lines"))
     for q in L["questions"]: put(q,(o.get("questions") or {}).get(q.get("id")),("prompt","choices","explanation"))
@@ -653,7 +663,10 @@ Kiểm tra nội dung (không cần code):
 
 ## 12. Giao kết quả
 
-1. Tạo **file** `<deck.id>.json` (có đủ `translations`) để người dùng tải về; chỉ thêm `<deck.id>.v2.json` khi mục 10 yêu cầu. Không tạo được file thì đưa **một** khối ```json duy nhất chứa toàn bộ bộ đề (app chấp nhận dán cả khối có fence).
+1. Tạo **file** (có đủ `translations`) để người dùng tải về; chỉ thêm bản `.v2.json` khi mục 10 yêu cầu.
+   - **Quy tắc đặt tên (bắt buộc cho mọi file JSON sinh ra):** `<Project>_<YYYY-MM-DD>.json`, trong đó `<Project>` = `deck.project` (giữ nguyên chữ hoa/thường, thay khoảng trắng bằng `-`), `<YYYY-MM-DD>` = ngày tạo file theo giờ của người dùng. Ví dụ: `SAP_2026-11-28.json`, `n8n_2026-11-28.json`; bản v2: `SAP_2026-11-28.v2.json`.
+   - Đã giao một file cùng project trong cùng ngày thì thêm số thứ tự: `SAP_2026-11-28_2.json`.
+   - Tên file chỉ để người dùng quản lý; app ghép tiến độ theo `deck.id` bên trong file, nên `deck.id` vẫn giữ ổn định như mục 9. Không tạo được file thì đưa **một** khối ```json duy nhất chứa toàn bộ bộ đề (app chấp nhận dán cả khối có fence).
 2. Tóm tắt tối đa 8 dòng:
    - Tên bộ đề, version; chương vừa build / tổng số chương; số bài visual, số bước; số câu hỏi theo bài, số câu cốt lõi, số tình huống; cấu trúc đề thi.
    - Các phần tài liệu chính thức đã đọc và phiên bản công nghệ.

@@ -1,20 +1,24 @@
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Step, TONES, type Visual } from '../../deck/schema';
+import { type Key, useI18n } from '../../i18n';
 
 // The isometric stage of a lesson in steps (schema v3, the @GenDeck skill's section 4). Things sit
 // on a grid, x down-right and y down-left on screen; the whole stage is fitted to the box once, so
 // nothing moves between steps; a step shows some of it, marks what matters, and sends packets
 // along the links. Every piece is a React element (a deck's text is never read as markup), drawn
 // at the box's real size so labels stay 13 px.
+// 2026-11-30 (owner): the drawing carries only each thing's name, so nothing piles up; everything
+// else (its type, its role, its links, the data passing through, what a packet is) opens in a card
+// when the learner taps or right-clicks a thing or a moving packet. No colour legend under it.
 
 const R = 0.6; // half the side of a thing's footprint, in grid units
-type Shape = 'box' | 'cyl' | 'laptop' | 'person' | 'stack';
+type Shape = 'box' | 'cyl' | 'laptop' | 'person' | 'stack' | 'rack';
 type Kind = { s: Shape; h: number; c: string; g?: string };
 const K: Record<string, Kind> = {
   client: { s: 'laptop', h: 0.12, c: '#8b95b8' },
   user: { s: 'person', h: 1.1, c: '#1240e0' },
   attacker: { s: 'person', h: 1.1, c: '#e0322a' },
-  server: { s: 'box', h: 0.75, c: '#5b7cff', g: 'server' },
+  server: { s: 'rack', h: 0.84, c: '#5b7cff', g: 'server' },
   gateway: { s: 'box', h: 0.75, c: '#f08a24', g: 'gateway' },
   service: { s: 'box', h: 0.7, c: '#7a5cf0', g: 'service' },
   db: { s: 'cyl', h: 0.72, c: '#9b7fe0' },
@@ -43,6 +47,30 @@ const GLYPH: Record<string, string> = {
   doc: 'M-.28 -.16H.2M-.28 0H.28M-.28 .16H.1',
 };
 
+// The optional pictogram (entity.icon) replaces the kind's mark on the top face.
+const ICON: Record<string, string> = {
+  webhook: 'M-.3 0H.08M-.04 -.13 .09 0-.04 .13M.2 -.24V.24',
+  mail: 'M-.28 -.18H.28V.18H-.28ZM-.28 -.18 0 .04 .28 -.18',
+  sheet: 'M-.26 -.2H.26V.2H-.26ZM-.26 -.06H.26M-.26 .07H.26M-.08 -.2V.2',
+  chat: 'M-.26 -.18H.26V.1H-.04L-.16 .22V.1H-.26Z',
+  ai: 'M0 -.27 .07 -.07 .27 0 .07 .07 0 .27-.07 .07-.27 0-.07 -.07Z',
+  code: 'M-.1 -.22-.3 0-.1 .22M.1 -.22 .3 0 .1 .22',
+  http: 'M-.28 -.09H.22M.1 -.21 .22 -.09 .1 .03M.28 .1H-.22M-.1 -.02-.22 .1-.1 .22',
+  clock: 'M.25 0A.25 .25 0 1 1-.25 0A.25 .25 0 1 1 .25 0M0 0V-.16M0 0H.13',
+  filter: 'M-.27 -.2H.27L.06 .03V.23L-.06 .16V.03Z',
+  loop: 'M.22 .06A.22 .22 0 1 1 .1 -.19M.1 -.19 .01 -.28M.1 -.19 .2 -.12',
+  merge: 'M-.27 -.2-.02 0H.27M-.27 .2-.02 0M.15 -.12 .27 0 .15 .12',
+  wait: 'M-.18 -.23H.18L-.18 .23H.18Z',
+  alert: 'M0 -.25 .26 .21H-.26ZM0 -.08V.06M0 .13V.14',
+  file: 'M-.18 -.25H.08L.2 -.13V.25H-.18ZM.08 -.25V-.13H.2M-.1 0H.12M-.1 .12H.12',
+  globe: 'M.26 0A.26 .26 0 1 1-.26 0A.26 .26 0 1 1 .26 0M0 -.26C.14 -.1 .14 .1 0 .26C-.14 .1-.14 -.1 0 -.26M-.26 0H.26',
+  memory: 'M-.17 -.17H.17V.17H-.17ZM-.07 -.17V-.27M.07 -.17V-.27M-.07 .17V.27M.07 .17V.27M-.17 -.07H-.27M-.17 .07H-.27M.17 -.07H.27M.17 .07H.27',
+  lock: 'M-.17 -.02H.17V.23H-.17ZM-.1 -.02V-.12A.1 .1 0 0 1 .1 -.12V-.02',
+  pin: 'M0 .27V.05M-.17 .05H.17L.1 -.07V-.22H-.1V-.07Z',
+  search: 'M.08 -.06A.15 .15 0 1 1-.22 -.06A.15 .15 0 1 1 .08 -.06M.03 .06 .24 .25',
+  database: 'M.22 -.16A.22 .08 0 1 1-.22 -.16A.22 .08 0 1 1 .22 -.16M-.22 -.16V.16A.22 .08 0 0 0 .22 .16V-.16M-.22 0A.22 .08 0 0 0 .22 0',
+};
+
 export const toneVar = (t: string | undefined) => `var(--t-${t && (TONES as readonly string[]).includes(t) ? t : 'neutral'})`;
 const fTop = (c: string) => `color-mix(in srgb, ${c} 30%, var(--face))`;
 const fLeft = (c: string) => `color-mix(in srgb, ${c} 66%, var(--face))`;
@@ -53,7 +81,7 @@ type Rect = [number, number, number, number];
 type Seg = { a: P; b: P; len: number };
 type Leg = { segs: Seg[]; tone: string };
 type FlowGeom = { legs: Leg[]; off: number };
-type Layout = { w: number; h: number; A: number; nodes: ReactNode; flows: FlowGeom[]; rects: Rect[] };
+type Layout = { w: number; h: number; A: number; nodes: ReactNode; flows: FlowGeom[]; rects: Rect[]; view: P };
 
 const pts = (ps: P[]) => ps.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
 
@@ -114,7 +142,7 @@ function box(key: string, cx: number, cy: number, A: number, r: number, h: numbe
 }
 
 // One thing on the stage, and the height its top reaches (marks sit above it).
-function thing(cx: number, cy: number, A: number, c: string, k: Kind): { node: ReactNode; top: number } {
+function thing(cx: number, cy: number, A: number, c: string, k: Kind, icon?: string): { node: ReactNode; top: number } {
   const hw = 2 * R * A;
   const hh = R * A;
   const parts: ReactNode[] = [
@@ -133,6 +161,10 @@ function thing(cx: number, cy: number, A: number, c: string, k: Kind): { node: R
   if (k.s === 'box') parts.push(box('b', cx, cy, A, R, k.h, 0, c));
   else if (k.s === 'stack') {
     parts.push(box('b1', cx, cy, A, 0.58, 0.24, 0, c), box('b2', cx, cy, A, 0.5, 0.24, 0.3, c), box('b3', cx, cy, A, 0.42, 0.24, 0.6, c));
+    top = cy - 0.84 * A;
+  } else if (k.s === 'rack') {
+    // A server: three slabs with a gap between them, like units in a rack.
+    parts.push(box('r1', cx, cy, A, R, 0.24, 0, c), box('r2', cx, cy, A, R, 0.24, 0.3, c), box('r3', cx, cy, A, R, 0.24, 0.6, c));
     top = cy - 0.84 * A;
   } else if (k.s === 'cyl') {
     const rx = R * 1.45 * A;
@@ -190,16 +222,17 @@ function thing(cx: number, cy: number, A: number, c: string, k: Kind): { node: R
     );
     top = cy - bh - 0.45 * A;
   }
-  if (k.g && GLYPH[k.g]) {
-    const y = k.s === 'stack' ? cy - 0.84 * A : cy - k.h * A;
+  const mark = (icon && ICON[icon]) || (k.g && GLYPH[k.g]);
+  if (mark && k.s !== 'laptop' && k.s !== 'person') {
+    const y = k.s === 'stack' || k.s === 'rack' ? cy - 0.84 * A : cy - k.h * A;
     parts.push(
       <path
         key="glyph"
-        d={GLYPH[k.g]}
+        d={mark}
         transform={`matrix(${A},${A / 2},${-A},${A / 2},${cx},${y})`}
         fill="none"
         style={{ stroke: fRight(c) }}
-        strokeWidth={1.7}
+        strokeWidth={icon ? 2 : 1.7}
         vectorEffect="non-scaling-stroke"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -209,8 +242,12 @@ function thing(cx: number, cy: number, A: number, c: string, k: Kind): { node: R
   return { node: <>{parts}</>, top };
 }
 
+// What the learner tapped: a thing on the stage, or one of the step's moving packets.
+export type Pick = { type: 'entity'; id: string } | { type: 'flow'; index: number };
+type PickHandler = (p: Pick, e: ReactMouseEvent) => void;
+
 // The whole drawing for one step, fitted to a box of W × H (wider and scrolling when too narrow).
-export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<string>): Layout {
+export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<string>, onPick?: PickHandler): Layout {
   const sc = step.scene;
   const show = new Set(sc.show);
   const focus = new Set(sc.focus ?? []);
@@ -237,17 +274,17 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
     }
   const sx = Math.max(mxx - mnx, 1);
   const sy = Math.max(mxy - mny, 0.5);
-  const top = 70;
-  const bot = 62;
-  const side = W < 520 ? 12 : 24;
+  const top = 56;
+  const bot = 40;
+  const side = W < 520 ? 44 : 56; // room for a name beside a thing at the edge
   const hm = 1.15;
   let A = Math.min((W - 2 * side) / sx, (H - top - bot) / (sy + hm), 78);
   let w = W;
-  if (A < 24) {
-    A = 24;
+  const minA = W < 520 ? 22 : 26;
+  if (A < minA) {
+    A = minA;
     w = Math.ceil(sx * A + 2 * side);
   }
-  const small = A < 38; // too small for a second line under each thing
   const h = Math.max(H, Math.ceil(top + bot + (sy + hm) * A));
   const ox = (w - sx * A) / 2 - mnx * A;
   const oy = top + hm * A + (h - top - bot - (sy + hm) * A) / 2 - mny * A;
@@ -288,9 +325,10 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
     Math.min(Math.max(p[0], 2 + pw / 2), Math.max(2 + pw / 2, w - 2 - pw / 2)),
     Math.min(Math.max(p[1], 2 + ph / 2), Math.max(2 + ph / 2, h - 2 - ph / 2)),
   ];
+  const rectAt = (p: P, pw: number, ph: number): Rect => [p[0] - pw / 2, p[1] - ph / 2, p[0] + pw / 2, p[1] + ph / 2];
 
+  // Lines only: what a link is called is told in the card of the things it joins.
   const links: ReactNode[] = [];
-  const linkLabels: { key: string; p1: P; p2: P; text: string; alert: boolean }[] = [];
   for (const l of v.links ?? []) {
     if (!show.has(l.id)) continue;
     const a = E.get(l.from);
@@ -316,19 +354,30 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
         <circle cx={p2[0]} cy={p2[1]} r={2.6} style={{ fill: col }} />
       </g>,
     );
-    const text = sc.labels?.[l.id] ?? l.label;
-    if (text) linkLabels.push({ key: l.id, p1, p2, text, alert: al });
   }
 
+  const pickProps = (p: Pick) =>
+    onPick
+      ? {
+          onClick: (e: ReactMouseEvent) => onPick(p, e),
+          onContextMenu: (e: ReactMouseEvent) => {
+            e.preventDefault();
+            onPick(p, e);
+          },
+        }
+      : {};
+
+  // Every thing first (its body and footprint), so the names can be placed around all of them.
   const rings: ReactNode[] = [];
   const things: ReactNode[] = [];
-  const labels: ReactNode[] = [];
   const tops = new Map<string, P>();
   const shown = v.entities.filter((e) => show.has(e.id)).sort((a, b) => a.x + a.y - (b.x + b.y)); // back to front
+  const colour = new Map<string, string>();
   for (const e of shown) {
     const k = K[e.kind] ?? K.external;
     const [cx, cy] = P(e.x, e.y);
     const c = alert.has(e.id) ? 'var(--t-danger)' : e.tone ? toneVar(e.tone) : k.c;
+    colour.set(e.id, c);
     if (focus.has(e.id) || alert.has(e.id)) {
       const hw = 2 * R * A * 1.45;
       const hh = R * A * 1.45;
@@ -347,40 +396,56 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
         />,
       );
     }
-    const t = thing(cx, cy, A, c, k);
+    const t = thing(cx, cy, A, c, k, e.icon);
     tops.set(e.id, [cx, t.top]);
+    const hit = (
+      <polygon
+        className="hit"
+        points={pts([
+          [cx, cy - R * A * 1.2],
+          [cx + 2 * R * A * 1.2, cy],
+          [cx, cy + R * A * 1.2],
+          [cx - 2 * R * A * 1.2, cy],
+        ])}
+      />
+    );
     things.push(
-      <g key={e.id} className={enter.has(e.id) ? 'thing enter' : 'thing'}>
+      <g key={e.id} className={`thing pick${enter.has(e.id) ? ' enter' : ''}`} {...pickProps({ type: 'entity', id: e.id })}>
         {t.node}
+        {hit}
+        <rect className="hit" x={cx - 2 * R * A} y={t.top} width={4 * R * A} height={cy - t.top} />
       </g>,
     );
-    const lb = pill(e.id, cx, cy + R * A + 10, e.sub && !small ? [e.label, e.sub] : [e.label]);
-    labels.push(lb.node);
-    rects.push(lb.rect, [cx - 2 * R * A, t.top, cx + 2 * R * A, cy + R * A]);
+    rects.push([cx - 2 * R * A, t.top, cx + 2 * R * A, cy + R * A]);
   }
 
-  // A link's label goes where it covers nothing, along the line; failing that, where it covers least.
-  const linkNodes = linkLabels.map((L) => {
-    const [pw, ph] = pillSize([L.text]);
-    let best: P = [(L.p1[0] + L.p2[0]) / 2, (L.p1[1] + L.p2[1]) / 2];
-    let least = Infinity;
-    for (const f of [0.5, 0.36, 0.64, 0.24, 0.76]) {
-      const x = L.p1[0] + (L.p2[0] - L.p1[0]) * f;
-      const y = L.p1[1] + (L.p2[1] - L.p1[1]) * f;
-      const r: Rect = [x - pw / 2, y - ph / 2, x + pw / 2, y + ph / 2];
-      if (free(r)) {
-        best = [x, y];
-        break;
-      }
-      const o = overlap(r);
-      if (o < least) [least, best] = [o, [x, y]];
-    }
-    const q = pill(`l-${L.key}`, best[0], best[1], [L.text], { mid: true, stroke: L.alert ? 'var(--t-danger)' : 'var(--line)' });
-    rects.push(q.rect);
-    return q.node;
-  });
+  // One line per thing: its name, under it where that is free, else beside or above it.
+  const labels: ReactNode[] = [];
+  for (const e of [...shown].sort((a, b) => b.x + b.y - (a.x + a.y))) {
+    const [cx, cy] = P(e.x, e.y);
+    const ty = tops.get(e.id)![1];
+    const o: PillOpts = { dot: colour.get(e.id), mid: true };
+    const [pw, ph] = pillSize([e.label], o);
+    const hw = 2 * R * A;
+    const spots: P[] = [
+      [cx, cy + R * A + 6 + ph / 2],
+      [cx + hw + pw / 2 + 4, cy],
+      [cx - hw - pw / 2 - 4, cy],
+      [cx, ty - 8 - ph / 2],
+      [cx + hw * 0.6 + pw / 2, cy + R * A + ph / 2],
+      [cx - hw * 0.6 - pw / 2, cy + R * A + ph / 2],
+    ];
+    const spot = spots.find((p) => free(rectAt(p, pw, ph))) ?? inside([...spots].sort((a, b) => cost(rectAt(a, pw, ph)) - cost(rectAt(b, pw, ph)))[0], pw, ph);
+    const lb = pill(e.id, spot[0], spot[1], [e.label], o);
+    rects.push(lb.rect);
+    labels.push(
+      <g key={e.id} className="pick" {...pickProps({ type: 'entity', id: e.id })}>
+        {lb.node}
+      </g>,
+    );
+  }
 
-  // A mark sits above its thing, else beside it.
+  // A mark (what is observed in this step) sits above its thing, else beside it.
   const stack = new Map<string, number>();
   const marks = (sc.marks ?? []).flatMap((m, i) => {
     const at = tops.get(m.on);
@@ -401,11 +466,14 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
       [cx, above - 30],
       inside([cx, above - 30], pw, ph),
     ];
-    const rect = (p: P): Rect => [p[0] - pw / 2, p[1] - ph / 2, p[0] + pw / 2, p[1] + ph / 2];
-    const spot = spots.find((p) => free(rect(p))) ?? inside([...spots].sort((a, b) => cost(rect(a)) - cost(rect(b)))[0], pw, ph);
+    const spot = spots.find((p) => free(rectAt(p, pw, ph))) ?? inside([...spots].sort((a, b) => cost(rectAt(a, pw, ph)) - cost(rectAt(b, pw, ph)))[0], pw, ph);
     const q = pill(`m-${i}`, spot[0], spot[1], [m.text], o);
     rects.push(q.rect);
-    return [q.node];
+    return [
+      <g key={`m-${i}`} className="pick" {...pickProps({ type: 'entity', id: m.on })}>
+        {q.node}
+      </g>,
+    ];
   });
 
   // Packets run between the edges of the things they pass, out and (when there is a reply) back.
@@ -422,12 +490,20 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
     return { legs, off: i * 0.5 };
   });
 
+  // The middle of what this step is about (its focus, else everything shown), to scroll to.
+  const about = shown.filter((e) => focus.has(e.id) || alert.has(e.id));
+  const pts0 = (about.length ? about : shown).map((e) => P(e.x, e.y));
+  const view: P = pts0.length
+    ? [(Math.min(...pts0.map((p) => p[0])) + Math.max(...pts0.map((p) => p[0]))) / 2, (Math.min(...pts0.map((p) => p[1])) + Math.max(...pts0.map((p) => p[1]))) / 2]
+    : [w / 2, h / 2];
+
   return {
     w,
     h,
     A,
     flows,
     rects,
+    view,
     nodes: (
       <>
         <g className="lattice">{lattice}</g>
@@ -435,7 +511,6 @@ export function layout(v: Visual, step: Step, W: number, H: number, enter: Set<s
         <g>{rings}</g>
         <g>{things}</g>
         <g>{labels}</g>
-        <g>{linkNodes}</g>
         <g>{marks}</g>
       </>
     ),
@@ -464,12 +539,174 @@ function legAt(leg: Leg, t: number, speed: number): P | null {
 
 type Panel = NonNullable<Step['scene']['panel']>;
 
-export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; paused: boolean; replay: number; label: string; panel?: Panel }) {
+// A panel line written as "Label: value" is shown as a labelled row; any other line is code.
+const KV = /^([A-Za-zÀ-ỹĐđ][A-Za-zÀ-ỹĐđ0-9 ./()&+-]{0,22}):\s+(\S.*)$/;
+function PanelBody({ panel }: { panel: Panel }) {
+  const rows = panel.lines.map((l) => KV.exec(l));
+  const code = rows.every((r) => !r);
+  return (
+    <>
+      <h4>{panel.title}</h4>
+      <div className={code ? 'plines code' : 'plines'}>
+        {panel.lines.map((l, i) => {
+          const r = rows[i];
+          const hi = i === panel.highlight ? ' hi' : '';
+          return r ? (
+            <div key={i} className={`pl kv${hi}`}>
+              <span className="k">{r[1]}</span>
+              <code>{r[2]}</code>
+            </div>
+          ) : (
+            <div key={i} className={`pl${hi}`}>
+              {code && <span className="n">{i + 1}</span>}
+              <code>{l}</code>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// The card a tapped thing or packet opens: what it is, its role, and what happens to it now.
+function PickCard({ visual: v, step, pick, onClose }: { visual: Visual; step: Step; pick: Pick; onClose: () => void }) {
+  const { t } = useI18n();
+  const sc = step.scene;
+  const show = new Set(sc.show);
+  const E = new Map(v.entities.map((e) => [e.id, e]));
+  const name = (id: string) => E.get(id)?.label ?? id;
+  const toneName = (tone: string) => v.legend?.find((g) => g.tone === tone)?.label ?? t(`tone.${tone}` as Key);
+  const head = (dot: string, title: string, sub?: string) => (
+    <div className="pc-head">
+      <i style={{ background: dot }} />
+      <div>
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </div>
+      <button type="button" className="pc-x" aria-label={t('common.close')} onClick={onClose}>
+        ×
+      </button>
+    </div>
+  );
+
+  if (pick.type === 'flow') {
+    const f = sc.flows?.[pick.index];
+    if (!f) return null;
+    return (
+      <>
+        {head(toneVar(f.tone), f.label ?? t('flow.title'), t('flow.title'))}
+        <dl className="pc-dl">
+          <dt>{t('flow.kind')}</dt>
+          <dd>
+            <span className="pc-tone" style={{ background: toneVar(f.tone) }} />
+            {toneName(f.tone)}
+          </dd>
+          <dt>{t('flow.path')}</dt>
+          <dd>{f.path.map(name).join(' → ')}</dd>
+          {f.reply && (
+            <>
+              <dt>{t('flow.reply')}</dt>
+              <dd>
+                <span className="pc-tone" style={{ background: toneVar(f.reply) }} />
+                {toneName(f.reply)}: {[...f.path].reverse().map(name).join(' → ')}
+              </dd>
+            </>
+          )}
+          {f.about && (
+            <>
+              <dt>{t('flow.about')}</dt>
+              <dd>{f.about}</dd>
+            </>
+          )}
+        </dl>
+      </>
+    );
+  }
+
+  const e = E.get(pick.id);
+  if (!e) return null;
+  const k = K[e.kind] ?? K.external;
+  const links = (v.links ?? []).filter((l) => show.has(l.id) && (l.from === e.id || l.to === e.id));
+  const flows = (sc.flows ?? []).filter((f) => f.path.includes(e.id));
+  const marks = (sc.marks ?? []).filter((m) => m.on === e.id);
+  const focus = sc.focus?.includes(e.id);
+  const alert = sc.alert?.includes(e.id);
+  const now = focus || alert || marks.length > 0 || flows.length > 0;
+  return (
+    <>
+      {head(e.tone ? toneVar(e.tone) : k.c, e.label, e.sub)}
+      <dl className="pc-dl">
+        <dt>{t('obj.type')}</dt>
+        <dd>{t(`kind.${e.kind}` as Key)}</dd>
+        {e.about && (
+          <>
+            <dt>{t('obj.role')}</dt>
+            <dd>{e.about}</dd>
+          </>
+        )}
+        <dt>{t('obj.now')}</dt>
+        <dd>
+          {!now && <span className="muted">{t('obj.idle')}</span>}
+          {(focus || alert) && (
+            <span className={`pc-chip${alert ? ' bad' : ''}`}>{alert ? t('obj.alert') : t('obj.focus')}</span>
+          )}
+          {marks.map((m, i) => (
+            <span key={i} className="pc-chip" style={{ borderColor: toneVar(m.tone), color: toneVar(m.tone) }}>
+              {m.text}
+            </span>
+          ))}
+        </dd>
+        {links.length > 0 && (
+          <>
+            <dt>{t('obj.links')}</dt>
+            <dd>
+              <ul className="pc-list">
+                {links.map((l) => {
+                  const other = l.from === e.id ? l.to : l.from;
+                  const lab = sc.labels?.[l.id] ?? l.label;
+                  return (
+                    <li key={l.id}>
+                      {l.from === e.id ? '→' : '←'} {name(other)}
+                      {lab && <code>{lab}</code>}
+                      {l.style === 'dashed' && <small> ({t('obj.indirect')})</small>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </dd>
+          </>
+        )}
+        {flows.length > 0 && (
+          <>
+            <dt>{t('obj.carries')}</dt>
+            <dd>
+              <ul className="pc-list">
+                {flows.map((f, i) => (
+                  <li key={i}>
+                    <span className="pc-tone" style={{ background: toneVar(f.tone) }} />
+                    {f.label ?? toneName(f.tone)} <small>({f.path.map(name).join(' → ')})</small>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+      </dl>
+    </>
+  );
+}
+
+export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; label: string; panel?: Panel }) {
+  const { t } = useI18n();
+  const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const dots = useRef<(SVGCircleElement | null)[]>([]);
   const [size, setSize] = useState<[number, number]>([0, 0]);
   const [spot, setSpot] = useState<{ x: number; y: number } | 'below' | null>(null);
+  const [pick, setPick] = useState<{ p: Pick; x: number; y: number } | null>(null);
+  const [cardAt, setCardAt] = useState<{ left: number; top: number } | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -479,10 +716,46 @@ export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; p
     return () => ro.disconnect();
   }, []);
 
+  useEffect(() => setPick(null), [props.step]);
+  useEffect(() => {
+    if (!pick) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPick(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pick]);
+
+  const onPick: PickHandler = (p, e) => {
+    e.stopPropagation();
+    const r = root.current?.getBoundingClientRect();
+    setPick({ p, x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) });
+  };
+
   const geo = useMemo(
-    () => (size[0] > 0 ? layout(props.visual, props.step, size[0], size[1], props.enter) : null),
+    () => (size[0] > 0 ? layout(props.visual, props.step, size[0], size[1], props.enter, onPick) : null),
     [props.visual, props.step, props.enter, size],
   );
+
+  // When the drawing is wider than the box (a phone), keep this step's subject in view.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !geo || geo.w <= el.clientWidth + 1) return;
+    el.scrollTo({ left: Math.max(0, geo.view[0] - el.clientWidth / 2), top: Math.max(0, geo.view[1] - el.clientHeight / 2), behavior: 'smooth' });
+  }, [geo]);
+
+  // The card opens beside the point tapped, kept inside the drawing; on a phone, across its foot.
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    const r = root.current;
+    if (!pick || !el || !r) return setCardAt(null);
+    const W = r.clientWidth;
+    const H = box.current?.clientHeight ?? r.clientHeight;
+    const cw = el.offsetWidth;
+    const ch = el.offsetHeight;
+    const left = Math.min(Math.max(8, pick.x - cw / 2), Math.max(8, W - cw - 8));
+    const below = pick.y + 16;
+    const top = below + ch <= H - 8 ? below : Math.max(8, pick.y - ch - 16);
+    setCardAt({ left, top });
+  }, [pick]);
 
   // The step's text panel goes in a corner of the drawing that holds nothing, or under it.
   useLayoutEffect(() => {
@@ -505,8 +778,6 @@ export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; p
 
   // Packets: moved every frame by hand (the only thing that changes 60 times a second).
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const paused = useRef(props.paused);
-  paused.current = props.paused;
   useEffect(() => {
     if (!geo) return;
     const speed = geo.A * 4.2;
@@ -536,7 +807,7 @@ export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; p
     const tick = (now: number) => {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
-      if (!paused.current) t += dt;
+      t += dt;
       geo.flows.forEach((f, i) => {
         const times = f.legs.map((l) => legTime(l, speed));
         const cycle = times.reduce((a, b) => a + b, 0) + GAP * (times.length - 1) + 1.1;
@@ -553,38 +824,38 @@ export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; p
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [geo, props.replay, reduce]);
+  }, [geo, reduce]);
 
   const panel = props.panel;
-  const panelBody = panel && (
-    <>
-      <h4>{panel.title}</h4>
-      {panel.lines.map((l, i) => (
-        <div key={i} className={i === panel.highlight ? 'hi' : undefined}>
-          {l}
-        </div>
-      ))}
-    </>
-  );
   return (
-    <div className="scene">
-      <div className="fig" ref={box}>
+    <div className="scene" ref={root}>
+      <div className="fig" ref={box} onClick={() => setPick(null)}>
         {geo && (
           <svg width={geo.w} height={geo.h} viewBox={`0 0 ${geo.w} ${geo.h}`} role="img" aria-label={props.label}>
             {geo.nodes}
             <g>
-              {geo.flows.map((_, i) => [
-                <circle key={`h${i}`} ref={(el) => void (dots.current[2 * i] = el)} r={10} opacity={0.22} visibility="hidden" />,
-                <circle key={`d${i}`} ref={(el) => void (dots.current[2 * i + 1] = el)} r={5.5} className="packet" visibility="hidden" />,
-              ])}
+              {geo.flows.map((_, i) => {
+                const fp = {
+                  onClick: (e: ReactMouseEvent) => onPick({ type: 'flow', index: i }, e),
+                  onContextMenu: (e: ReactMouseEvent) => {
+                    e.preventDefault();
+                    onPick({ type: 'flow', index: i }, e);
+                  },
+                };
+                return [
+                  <circle key={`h${i}`} ref={(el) => void (dots.current[2 * i] = el)} r={14} className="packet-hit" visibility="hidden" {...fp} />,
+                  <circle key={`d${i}`} ref={(el) => void (dots.current[2 * i + 1] = el)} r={6} className="packet" visibility="hidden" {...fp} />,
+                ];
+              })}
             </g>
           </svg>
         )}
       </div>
+      <p className="tap-hint">{t('lesson.tapHint')}</p>
       {panel && (
         // Measured as it would float, in an invisible copy, then shown floating or under the drawing.
         <div ref={panelRef} className="panel probe" aria-hidden>
-          {panelBody}
+          <PanelBody panel={panel} />
         </div>
       )}
       {panel && (
@@ -592,7 +863,18 @@ export function Scene(props: { visual: Visual; step: Step; enter: Set<string>; p
           className={`panel${spot === 'below' ? ' below' : ''}`}
           style={spot && spot !== 'below' ? { left: spot.x, top: spot.y } : spot === null ? { visibility: 'hidden' } : undefined}
         >
-          {panelBody}
+          <PanelBody panel={panel} />
+        </div>
+      )}
+      {pick && (
+        <div
+          ref={cardRef}
+          className="pick-card"
+          role="dialog"
+          aria-label={t('obj.type')}
+          style={cardAt ? { left: cardAt.left, top: cardAt.top } : { visibility: 'hidden', left: 0, top: 0 }}
+        >
+          <PickCard visual={props.visual} step={props.step} pick={pick.p} onClose={() => setPick(null)} />
         </div>
       )}
     </div>

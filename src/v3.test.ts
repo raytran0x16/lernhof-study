@@ -62,6 +62,42 @@ describe('schema v3', () => {
   });
 });
 
+describe('objects people can tap (2026-11-30)', () => {
+  const withAbout = (d: any) => {
+    const t = d.topics.find((x: any) => x.visual);
+    const e = t.visual.entities[0];
+    e.icon = 'webhook';
+    e.about = 'Vai trò của object trong bài.';
+    const st = t.visual.steps.find((s: any) => s.scene.flows?.length);
+    st.scene.flows = st.scene.flows.map((f: any) => ({ ...f, about: 'Gói dữ liệu này là gì.' }));
+    const lang = Object.keys(d.translations ?? {})[0];
+    if (lang) {
+      const vt = (d.translations[lang].topics[t.id].visual ??= {});
+      vt.entities = { ...vt.entities, [e.id]: { ...(vt.entities?.[e.id] ?? {}), about: 'Role of the object.' } };
+      vt.steps = { ...vt.steps, [st.id]: { ...(vt.steps?.[st.id] ?? {}), flowsAbout: st.scene.flows.map(() => 'What this packet is.') } };
+    }
+    return { t, e, st, lang };
+  };
+  it('takes an icon and an about on a thing, and an about on a packet', () => {
+    let at: any;
+    const r = edit((d) => void (at = withAbout(d)));
+    expect(problems(r)).toBe('');
+    if (!r.ok) return;
+    const v = r.deck.topics.find((x) => x.id === at.t.id)!.visual!;
+    expect(v.entities[0].icon).toBe('webhook');
+    expect(v.entities[0].about).toBe('Vai trò của object trong bài.');
+    if (at.lang) {
+      const l = localize(r.deck, at.lang).topics.find((x) => x.id === at.t.id)!.visual!;
+      expect(l.entities[0].about).toBe('Role of the object.');
+      expect(l.steps.find((s) => s.id === at.st.id)!.scene.flows![0].about).toBe('What this packet is.');
+    }
+  });
+  it('refuses an icon it does not know', () => {
+    const r = edit((d) => void (d.topics.find((x: any) => x.visual).visual.entities[0].icon = 'rocket'));
+    expect(problems(r)).toMatch(/icon/);
+  });
+});
+
 describe('localize', () => {
   it('knows the languages a deck can be read in, its own first', () => {
     const d = sample();

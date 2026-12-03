@@ -7,8 +7,8 @@ import { useData } from '../../store/app-data';
 import { Empty, Icon, TopBar } from '../parts';
 import { go } from '../router';
 import { Rich, RichParas } from '../visual/rich';
-import { Scene, toneVar } from '../visual/scene';
-import { Sources, TermsCard } from './learn';
+import { Scene } from '../visual/scene';
+import { TermsAndSources } from './learn';
 
 // Học (1.3, owner 2026-11-28: "learning is now the whole GenDeck part"): one lesson told as steps,
 // problem → solution → new problem…, over an isometric drawing of the system that changes with
@@ -26,9 +26,7 @@ export function LessonScreen({ deck, topic }: { deck: Deck; topic: string }) {
     const at = data.lessonStep(id, topic);
     return at >= 0 && at < n - 1 ? at : 0; // a finished lesson opens at its start again
   });
-  const [paused, setPaused] = useState(false);
-  const [replay, setReplay] = useState(0);
-  const [all, setAll] = useState(true); // on opening and on replay, every thing comes in
+  const [all, setAll] = useState(true); // on opening, every thing comes in
   const prev = useRef<Set<string>>(new Set());
   const step = v?.steps[Math.min(i, n - 1)];
 
@@ -53,11 +51,6 @@ export function LessonScreen({ deck, topic }: { deck: Deck; topic: string }) {
     setAll(false);
     setI(Math.max(0, Math.min(to, n - 1)));
   };
-  const again = () => {
-    setAll(true);
-    setPaused(false);
-    setReplay((r) => r + 1);
-  };
 
   const moveRef = useRef(move);
   moveRef.current = move;
@@ -69,8 +62,6 @@ export function LessonScreen({ deck, topic }: { deck: Deck; topic: string }) {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'ArrowRight') moveRef.current(iRef.current + 1);
       else if (e.key === 'ArrowLeft') moveRef.current(iRef.current - 1);
-      else if (e.key === 'r' || e.key === 'R') setReplay((r) => r + 1);
-      else if (e.key === ' ') setPaused((p) => !p);
       else return;
       e.preventDefault();
     };
@@ -143,34 +134,8 @@ export function LessonScreen({ deck, topic }: { deck: Deck; topic: string }) {
                   </div>
                 );
               })}
-              <div className="ctrl">
-                <button type="button" className="btn small" onClick={again}>
-                  {t('lesson.replay')}
-                </button>
-                <button type="button" className="btn small" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
-                  {paused ? t('lesson.resume') : t('lesson.pause')}
-                </button>
-              </div>
             </div>
-            <Scene key={replay} visual={v} step={step} enter={enter} paused={paused} replay={replay} label={t('lesson.sceneAria')} panel={step.scene.panel} />
-            {((step.scene.flows?.length ?? 0) > 0 || (v.legend?.length ?? 0) > 0) && (
-              <div className="frow">
-                {(step.scene.flows ?? []).map((f, k) => (
-                  <span key={k} className="fl">
-                    <i style={{ background: toneVar(f.tone) }} />
-                    {f.label ?? f.path.map((x) => v.entities.find((e) => e.id === x)?.label ?? x).join(' → ')}
-                    {f.reply && t('lesson.withReply')}
-                  </span>
-                ))}
-                {(step.scene.flows?.length ?? 0) > 0 && (v.legend?.length ?? 0) > 0 && <span className="sep" />}
-                {(v.legend ?? []).map((g, k) => (
-                  <span key={`g${k}`}>
-                    <i style={{ background: toneVar(g.tone) }} />
-                    {g.label}
-                  </span>
-                ))}
-              </div>
-            )}
+            <Scene visual={v} step={step} enter={enter} label={t('lesson.sceneAria')} panel={step.scene.panel} />
           </div>
           <div className="stepper" ref={bar} role="list" aria-label={t('lesson.stepsAria')}>
             {v.steps.map((s, k) => (
@@ -270,8 +235,7 @@ export function LessonScreen({ deck, topic }: { deck: Deck; topic: string }) {
               </div>
             </section>
           )}
-          {tp.lesson && <TermsCard lesson={tp.lesson} />}
-          {tp.lesson && <Sources urls={tp.lesson.sources} />}
+          {tp.lesson && <TermsAndSources lesson={tp.lesson} />}
         </aside>
       </main>
       <nav className="pager only-narrow" style={{ '--progress': `${((i + 1) / n) * 100}%` } as CSSProperties}>

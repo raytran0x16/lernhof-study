@@ -190,8 +190,7 @@ function Reading({ deck, topic: tp, lesson }: { deck: Deck; topic: Topic; lesson
           <p>{s.body}</p>
         </section>
       ))}
-      <TermsCard lesson={lesson} />
-      <Sources urls={lesson.sources} />
+      <TermsAndSources lesson={lesson} />
       <button
         type="button"
         className={`btn block big-btn ${read ? '' : 'primary'}`}
@@ -231,37 +230,44 @@ export function KeyPoints({ points }: { points: string[] }) {
   );
 }
 
-export function TermsCard({ lesson }: { lesson: Lesson }) {
+// Terms and official sources of a lesson, in one section the learner opens or closes (owner,
+// 2026-11-30: "one section, expandable"). Closed at first, so the lesson itself stays in view.
+export function TermsAndSources({ lesson }: { lesson: Lesson }) {
   const { t } = useI18n();
-  if (!lesson.terms?.length) return null;
+  const terms = lesson.terms ?? [];
+  const safe = (lesson.sources ?? []).filter((u) => u.startsWith('https://'));
+  if (!terms.length && !safe.length) return null;
+  const count = [terms.length ? t('learn.termsN', { n: terms.length }) : null, safe.length ? t('learn.sourcesN', { n: safe.length }) : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <section className="card">
-      <h2>{t('learn.terms')}</h2>
-      <dl className="terms">
-        {lesson.terms.map((x, i) => (
-          <div key={i}>
-            <dt>{x.term}</dt>
-            <dd>{x.meaning}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-export function Sources({ urls }: { urls?: string[] }) {
-  const { t } = useI18n();
-  const safe = (urls ?? []).filter((u) => u.startsWith('https://'));
-  if (!safe.length) return null;
-  return (
-    <section className="sources">
-      <h3 className="mini">{t('learn.sources')}</h3>
-      {safe.map((u) => (
-        <a key={u} className="source" href={u} target="_blank" rel="noopener noreferrer">
-          <Icon name="link" /> {new URL(u).hostname}
-        </a>
-      ))}
-    </section>
+    <details className="card fold">
+      <summary>
+        <span>{t('learn.termsSources')}</span>
+        <small>{count}</small>
+      </summary>
+      {terms.length > 0 && (
+        <dl className="terms">
+          {terms.map((x, i) => (
+            <div key={i}>
+              <dt>{x.term}</dt>
+              <dd>{x.meaning}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {safe.length > 0 && (
+        <section className="sources">
+          <h3 className="mini">{t('learn.sources')}</h3>
+          {safe.map((u) => (
+            <a key={u} className="source" href={u} target="_blank" rel="noopener noreferrer">
+              <Icon name="link" /> <span>{new URL(u).hostname}</span>
+              <small>{new URL(u).pathname.replace(/\/$/, '').split('/').filter(Boolean).slice(-2).join(' / ')}</small>
+            </a>
+          ))}
+        </section>
+      )}
+    </details>
   );
 }
 
